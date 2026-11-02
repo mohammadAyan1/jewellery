@@ -163,7 +163,7 @@ app.use((err, req, res, next) => {
 
 
 // ========================================
-// START SERVERs
+// START SERVER
 // ========================================
 
 async function startServer() {
