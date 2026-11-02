@@ -1,0 +1,49 @@
+# Frontend
+frontend/node_modules/
+frontend/.env
+frontend/.env.local
+frontend/.env.development
+frontend/.env.production
+
+# Backend
+backend/node_modules/
+backend/.env
+backend/.env.local
+backend/.env.development
+backend/.env.production
+
+
+#App
+TimerApp/node_modules/
+TimerApp/.env
+TimerApp/.env.local
+TimerApp/.env.development
+TimerApp/.env.production
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Build folders
+frontend/dist/
+frontend/build/
+backend/dist/
+backend/build/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+
+# Environment files anywhere
+**/.env
+**/.env.*
+
+# Node modules anywhere
+**/node_modules/
+Backend/scripts/inspect_*
