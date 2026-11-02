@@ -243,7 +243,6 @@ async function startServer() {
             stock DECIMAL(10,2) NOT NULL DEFAULT 0.00,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-            stock DECIMAL(10,2) NOT NULL DEFAULT 0.00,
             FOREIGN KEY (product_id)
                 REFERENCES product(id)
                 ON DELETE CASCADE
