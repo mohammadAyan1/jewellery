@@ -348,61 +348,6 @@ async function startServer() {
             `
         );
 
-        // order table
-        await db.query(`
-    CREATE TABLE IF NOT EXISTS orders (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        user_id INT NOT NULL,
-        rewards_id INT NULL,
-        coupons_id INT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            ON UPDATE CURRENT_TIMESTAMP,
-
-        FOREIGN KEY (user_id)
-            REFERENCES users(id)
-            ON DELETE CASCADE,
-
-        FOREIGN KEY (rewards_id)
-            REFERENCES rewards(id)
-            ON DELETE SET NULL,
-
-        FOREIGN KEY (coupons_id)
-            REFERENCES coupons(id)
-            ON DELETE SET NULL
-        )`);
-        // order item table
-        await db.query(`
-    CREATE TABLE IF NOT EXISTS order_item (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        product_name VARCHAR(250) NOT NULL,
-        variant_description TEXT NOT NULL,
-        product_variant_id INT NOT NULL,
-        product_variant_price_id INT NOT NULL,
-        selling_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-        mrp_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-        discount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-        country_name VARCHAR(250) NOT NULL,
-        quantity DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-        total_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            ON UPDATE CURRENT_TIMESTAMP,
-        order_id INT NOT NULL,
-
-        FOREIGN KEY (order_id)
-            REFERENCES orders(id)
-            ON DELETE CASCADE,
-
-        FOREIGN KEY (product_variant_id)
-            REFERENCES product_variant(id)
-            ON DELETE CASCADE,
-
-        FOREIGN KEY (product_variant_price_id)
-            REFERENCES variant_price(id)
-            ON DELETE CASCADE
-    )
-        `);
 
         // coupoun table
         await db.query(
@@ -612,6 +557,67 @@ async function startServer() {
             `
         );
 
+
+
+
+
+        // order table
+        await db.query(`
+    CREATE TABLE IF NOT EXISTS orders (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        rewards_id INT NULL,
+        coupons_id INT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            ON UPDATE CURRENT_TIMESTAMP,
+
+        FOREIGN KEY (user_id)
+            REFERENCES users(id)
+            ON DELETE CASCADE,
+
+        FOREIGN KEY (rewards_id)
+            REFERENCES rewards(id)
+            ON DELETE SET NULL,
+
+        FOREIGN KEY (coupons_id)
+            REFERENCES coupons(id)
+            ON DELETE SET NULL
+        )`);
+        // order item table
+        await db.query(`
+    CREATE TABLE IF NOT EXISTS order_item (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        product_name VARCHAR(250) NOT NULL,
+        variant_description TEXT NOT NULL,
+        product_variant_id INT NOT NULL,
+        product_variant_price_id INT NOT NULL,
+        selling_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+        mrp_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+        discount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+        country_name VARCHAR(250) NOT NULL,
+        quantity DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+        total_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            ON UPDATE CURRENT_TIMESTAMP,
+        order_id INT NOT NULL,
+
+        FOREIGN KEY (order_id)
+            REFERENCES orders(id)
+            ON DELETE CASCADE,
+
+        FOREIGN KEY (product_variant_id)
+            REFERENCES product_variant(id)
+            ON DELETE CASCADE,
+
+        FOREIGN KEY (product_variant_price_id)
+            REFERENCES variant_price(id)
+            ON DELETE CASCADE
+    )
+        `);
+
+
         // payment table
         await db.query(`
            CREATE TABLE IF NOT EXISTS payments (
@@ -644,6 +650,7 @@ async function startServer() {
     INDEX idx_order_id (order_id)
 ) 
         `);
+
 
         await addColumn(
             "orders",
