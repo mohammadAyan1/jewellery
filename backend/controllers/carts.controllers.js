@@ -469,3 +469,361 @@ id,
         });
     }
 };
+
+
+// ========================================
+// 1. INCREASE CART ITEM QUANTITY
+// ========================================
+export const increaseCartItem = async (req, res) => {
+    let connection;
+
+    try {
+        const { id, guestId } = req.user || {};
+        const { cartItemId } = req.params;
+
+        if (!id && !guestId) {
+            return res.status(401).json({
+                success: false,
+                message: "User or guest authentication required."
+            });
+        }
+
+        if (!Number.isInteger(Number(cartItemId)) || Number(cartItemId) <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid cartItemId is required."
+            });
+        }
+
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+
+        const ownerColumn = id ? "user_id" : "guest_id";
+        const ownerId = id || guestId;
+
+        const [items] = await connection.execute(
+            `SELECT
+                ci.id,
+                ci.quantity,
+                ci.product_variant_price_id,
+                vp.product_variant_id,
+                pv.stock
+             FROM cart_items ci
+             INNER JOIN cart c ON c.id = ci.cart_id
+             INNER JOIN variant_price vp
+                ON vp.id = ci.product_variant_price_id
+             INNER JOIN product_variant pv
+                ON pv.id = vp.product_variant_id
+             WHERE ci.id = ?
+               AND c.${ownerColumn} = ?
+               AND c.status = 'ACTIVE'
+             FOR UPDATE`,
+            [Number(cartItemId), ownerId]
+        );
+
+        if (items.length === 0) {
+            await connection.rollback();
+
+            return res.status(404).json({
+                success: false,
+                message: "Cart item not found."
+            });
+        }
+
+        const item = items[0];
+        const newQuantity = Number(item.quantity) + 1;
+
+        if (newQuantity > Number(item.stock)) {
+            await connection.rollback();
+
+            return res.status(400).json({
+                success: false,
+                message: "Requested quantity exceeds available stock.",
+                availableStock: Number(item.stock)
+            });
+        }
+
+        await connection.execute(
+            `UPDATE cart_items
+             SET quantity = ?, updated_at = CURRENT_TIMESTAMP
+             WHERE id = ?`,
+            [newQuantity, Number(cartItemId)]
+        );
+
+        await connection.commit();
+
+        return res.status(200).json({
+            success: true,
+            message: "Cart item quantity increased successfully.",
+            data: {
+                cartItemId: Number(cartItemId),
+                quantity: newQuantity
+            }
+        });
+
+    } catch (error) {
+        if (connection) {
+            await connection.rollback().catch(() => { });
+        }
+
+        console.error("Increase Cart Item Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to increase cart item quantity."
+        });
+
+    } finally {
+        if (connection) connection.release();
+    }
+};
+
+// ========================================
+// 2. DECREASE CART ITEM QUANTITY
+// ========================================
+export const decreaseCartItem = async (req, res) => {
+    let connection;
+
+    try {
+        const { id, guestId } = req.user || {};
+        const { cartItemId } = req.params;
+
+        if (!id && !guestId) {
+            return res.status(401).json({
+                success: false,
+                message: "User or guest authentication required."
+            });
+        }
+
+        if (!Number.isInteger(Number(cartItemId)) || Number(cartItemId) <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid cartItemId is required."
+            });
+        }
+
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+
+        const ownerColumn = id ? "user_id" : "guest_id";
+        const ownerId = id || guestId;
+
+        const [items] = await connection.execute(
+            `SELECT ci.id, ci.quantity
+             FROM cart_items ci
+             INNER JOIN cart c ON c.id = ci.cart_id
+             WHERE ci.id = ?
+               AND c.${ownerColumn} = ?
+               AND c.status = 'ACTIVE'
+             FOR UPDATE`,
+            [Number(cartItemId), ownerId]
+        );
+
+        if (items.length === 0) {
+            await connection.rollback();
+
+            return res.status(404).json({
+                success: false,
+                message: "Cart item not found."
+            });
+        }
+
+        const currentQuantity = Number(items[0].quantity);
+
+        // Quantity 1 hone par item remove kar denge.
+        if (currentQuantity <= 1) {
+            await connection.execute(
+                `DELETE FROM cart_items WHERE id = ?`,
+                [Number(cartItemId)]
+            );
+
+            await connection.commit();
+
+            return res.status(200).json({
+                success: true,
+                message: "Cart item removed because quantity reached zero.",
+                data: {
+                    cartItemId: Number(cartItemId),
+                    quantity: 0,
+                    removed: true
+                }
+            });
+        }
+
+        const newQuantity = currentQuantity - 1;
+
+        await connection.execute(
+            `UPDATE cart_items
+             SET quantity = ?, updated_at = CURRENT_TIMESTAMP
+             WHERE id = ?`,
+            [newQuantity, Number(cartItemId)]
+        );
+
+        await connection.commit();
+
+        return res.status(200).json({
+            success: true,
+            message: "Cart item quantity decreased successfully.",
+            data: {
+                cartItemId: Number(cartItemId),
+                quantity: newQuantity,
+                removed: false
+            }
+        });
+
+    } catch (error) {
+        if (connection) {
+            await connection.rollback().catch(() => { });
+        }
+
+        console.error("Decrease Cart Item Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to decrease cart item quantity."
+        });
+
+    } finally {
+        if (connection) connection.release();
+    }
+};
+
+// ========================================
+// 3. REMOVE SINGLE PRODUCT FROM CART
+// ========================================
+export const removeCartItem = async (req, res) => {
+    let connection;
+
+    try {
+        const { id, guestId } = req.user || {};
+        const { cartItemId } = req.params;
+
+        if (!id && !guestId) {
+            return res.status(401).json({
+                success: false,
+                message: "User or guest authentication required."
+            });
+        }
+
+        if (!Number.isInteger(Number(cartItemId)) || Number(cartItemId) <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid cartItemId is required."
+            });
+        }
+
+        const ownerColumn = id ? "user_id" : "guest_id";
+        const ownerId = id || guestId;
+
+        const [result] = await db.execute(
+            `DELETE ci
+             FROM cart_items ci
+             INNER JOIN cart c ON c.id = ci.cart_id
+             WHERE ci.id = ?
+               AND c.${ownerColumn} = ?
+               AND c.status = 'ACTIVE'`,
+            [Number(cartItemId), ownerId]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Cart item not found."
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Product removed from cart successfully.",
+            data: {
+                cartItemId: Number(cartItemId)
+            }
+        });
+
+    } catch (error) {
+        console.error("Remove Cart Item Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to remove product from cart."
+        });
+    }
+};
+
+// ========================================
+// 4. CLEAR COMPLETE CART
+// ========================================
+export const clearCart = async (req, res) => {
+    let connection;
+
+    try {
+        const { id, guestId } = req.user || {};
+
+        if (!id && !guestId) {
+            return res.status(401).json({
+                success: false,
+                message: "User or guest authentication required."
+            });
+        }
+
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+
+        const ownerColumn = id ? "user_id" : "guest_id";
+        const ownerId = id || guestId;
+
+        const [carts] = await connection.execute(
+            `SELECT id
+             FROM cart
+             WHERE ${ownerColumn} = ?
+               AND status = 'ACTIVE'
+             FOR UPDATE`,
+            [ownerId]
+        );
+
+        if (carts.length === 0) {
+            await connection.rollback();
+
+            return res.status(200).json({
+                success: true,
+                message: "Your cart is already empty.",
+                deletedItems: 0
+            });
+        }
+
+        const cartId = carts[0].id;
+
+        const [result] = await connection.execute(
+            `DELETE FROM cart_items WHERE cart_id = ?`,
+            [cartId]
+        );
+
+        await connection.commit();
+
+        return res.status(200).json({
+            success: true,
+            message: "Cart cleared successfully.",
+            data: {
+                cartId,
+                deletedItems: result.affectedRows
+            }
+        });
+
+    } catch (error) {
+        if (connection) {
+            await connection.rollback().catch(() => { });
+        }
+
+        console.error("Clear Cart Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to clear cart."
+        });
+
+    } finally {
+        if (connection) connection.release();
+    }
+};
+
+

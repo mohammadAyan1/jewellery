@@ -34,7 +34,7 @@ export const subCategoryCreated = async (req, res) => {
     } catch (error) {
         return res.status(500).json({
             success: false,
-            message: "sub category creation failed. Please try again."
+            message: `sub category creation failed. Please try again. ${error.message}`
         });
     }
 }
@@ -69,6 +69,111 @@ export const getAllSubCategory = async (req, res) => {
             success: true,
             message: "get all category successful.",
             result
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error."
+        });
+    }
+}
+
+
+
+
+export const updateSubCategory = async (req, res) => {
+    try {
+
+        const { subCategoryId } = req.params;
+
+
+        if (!subCategoryId) {
+            return res.status(401).json({
+                success: false,
+                message: "sub category id is required"
+            })
+        }
+
+
+        const { sub_category_name, category_id } = req.body
+
+
+        if (!sub_category_name || !category_id) {
+            return res.status(401).json({
+                success: false,
+                message: "All fields required"
+            })
+        }
+
+
+
+        const [subCategoryResult] = await db.execute(
+            `UPDATE sub_category
+            SET category_id = ?,sub_category_name=?
+            WHERE id=?`, [category_id, sub_category_name, subCategoryId]
+        )
+
+
+
+        if (subCategoryResult.affectedRows === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Sub Category not found"
+            });
+        }
+
+
+        return res.status(201).json({
+            success: true,
+            message: "sub category update successfully"
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error."
+        });
+    }
+}
+
+
+
+export const deleteSubCategory = async (req, res) => {
+    try {
+
+        const { subCategoryId } = req.params;
+
+
+        if (!subCategoryId) {
+            return res.status(401).json({
+                success: false,
+                message: "category ID is required"
+            })
+        }
+
+
+
+
+
+        const [deleteResult] = await db.execute(
+            `DELETE FROM sub_category
+            WHERE id = ?`, [subCategoryId]
+        );
+
+
+
+        if (deleteResult.affectedRows === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Sub Category not found"
+            });
+        }
+
+
+        return res.status(201).json({
+            success: true,
+            message: "sub category delete successfully"
         });
 
     } catch (error) {

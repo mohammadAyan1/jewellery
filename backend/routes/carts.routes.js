@@ -1,10 +1,10 @@
 import express from "express";
-import { createsCart, getCart } from "../controllers/carts.controllers.js";
+import { clearCart, createsCart, decreaseCartItem, getCart, increaseCartItem, removeCartItem } from "../controllers/carts.controllers.js";
 import { optinalAuth } from "../middlewares/optionalAuth.js";
 import { registerApi } from "../utils/apiRoute.js";
 
 const cartRoutes = express.Router()
-
+// CREATE
 registerApi(
     cartRoutes,
     "post",
@@ -160,7 +160,7 @@ registerApi(
     }
 );
 
-
+// GET
 registerApi(
     cartRoutes,
     "get",
@@ -183,5 +183,144 @@ registerApi(
         }
     }
 );
+
+
+// ========================================
+// 1. INCREASE QUANTITY
+// PATCH /api/cart/item/:cartItemId/increase
+// ========================================
+registerApi(
+    cartRoutes,
+    "patch",
+    "/item/:cartItemId/increase",
+    [optinalAuth, increaseCartItem],
+    {
+        basePath: "/api/cart",
+        summary: "Increase cart item quantity",
+        description: "Increase the quantity of a cart item by one.",
+        tags: ["Cart"],
+        parameters: [
+            {
+                name: "cartItemId",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                }
+            }
+        ],
+        responses: {
+            "200": {
+                description: "Cart item quantity increased successfully."
+            },
+            "400": {
+                description: "Requested quantity exceeds available stock."
+            },
+            "404": {
+                description: "Cart item not found."
+            }
+        }
+    }
+);
+
+
+// ========================================
+// 2. DECREASE QUANTITY
+// PATCH /api/cart/item/:cartItemId/decrease
+// ========================================
+registerApi(
+    cartRoutes,
+    "patch",
+    "/item/:cartItemId/decrease",
+    [optinalAuth, decreaseCartItem],
+    {
+        basePath: "/api/cart",
+        summary: "Decrease cart item quantity",
+        description: "Decrease the quantity by one. If quantity reaches zero, the item is removed.",
+        tags: ["Cart"],
+        parameters: [
+            {
+                name: "cartItemId",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                }
+            }
+        ],
+        responses: {
+            "200": {
+                description: "Cart item quantity decreased or item removed."
+            },
+            "404": {
+                description: "Cart item not found."
+            }
+        }
+    }
+);
+
+
+// ========================================
+// 3. REMOVE SINGLE CART ITEM
+// DELETE /api/cart/item/:cartItemId
+// ========================================
+registerApi(
+    cartRoutes,
+    "delete",
+    "/item/:cartItemId",
+    [optinalAuth, removeCartItem],
+    {
+        basePath: "/api/cart",
+        summary: "Remove product from cart",
+        description: "Remove a particular product from the active cart.",
+        tags: ["Cart"],
+        parameters: [
+            {
+                name: "cartItemId",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                }
+            }
+        ],
+        responses: {
+            "200": {
+                description: "Product removed successfully."
+            },
+            "404": {
+                description: "Cart item not found."
+            }
+        }
+    }
+);
+
+
+// ========================================
+// 4. CLEAR COMPLETE CART
+// DELETE /api/cart/clear
+// ========================================
+registerApi(
+    cartRoutes,
+    "delete",
+    "/clear",
+    [optinalAuth, clearCart],
+    {
+        basePath: "/api/cart",
+        summary: "Clear complete cart",
+        description: "Delete all items from the user's or guest's active cart.",
+        tags: ["Cart"],
+        responses: {
+            "200": {
+                description: "Cart cleared successfully."
+            },
+            "401": {
+                description: "User or guest authentication required."
+            }
+        }
+    }
+);
+
+
 
 export default cartRoutes

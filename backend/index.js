@@ -84,47 +84,47 @@ app.use(
 // API ROUTES
 // ========================================
 
+// USER
 app.use(
     "/api/auth",
     userRoutes
 );
-
+// CATEGORY
 app.use(
     "/api/category",
     categoryRoutes
 );
-
+// SUBCATEGORY
 app.use(
     "/api/sub_category",
     subCategoryRoutes
 );
-
+// PRODUCT
 app.use(
     "/api/products",
     productRoutes
 );
-
+// CART
 app.use(
     "/api/cart",
     cartRoutes
 )
-
+// REWARD
 app.use(
     "/api/reward",
     rewardRoutes
 )
-
+// COUPON
 app.use(
     "/api/coupon",
     couponRoutes
 )
-
+// ORDER
 app.use(
     "/api/order",
     orderRoutes
 )
-
-
+// PAYMENTS
 app.use(
     "/api/payment",
     paymentRoutes

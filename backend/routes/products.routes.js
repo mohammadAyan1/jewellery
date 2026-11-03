@@ -6,10 +6,13 @@ import uploadFiles from "../middlewares/upload.js";
 import { mapVariantImages } from "../middlewares/mapVariantImages.js";
 
 import { registerApi } from "../utils/apiRoute.js";
-import { createProduct, getProducts } from "../controllers/products.controllers.js";
+import { addVariantImages, createProduct, deleteProduct, deleteProductVariant, deleteVariantImage, getProducts, updateProduct } from "../controllers/products.controllers.js";
 
 const productRoutes = express.Router();
 
+// ========================================
+// CREATE PRODUCT
+// ========================================
 registerApi(
     productRoutes,
     "post",
@@ -228,7 +231,9 @@ registerApi(
     }
 );
 
-
+// ========================================
+// GET ALL PRODUCT
+// ========================================
 registerApi(
     productRoutes,
     "get",
@@ -252,6 +257,591 @@ registerApi(
     }
 );
 
+// ========================================
+// UPDATE PRODUCT
+// ========================================
+registerApi(
+    productRoutes,
+    "patch",
+    "/:productId",
+    [
+        requiredAuth,
+        authorization,
+        updateProduct
+    ],
+    {
+        basePath: "/api/products",
 
+        summary: "Update product with variants and country-wise prices",
+
+        description:
+            "Update product name, category, subcategory, existing variants, add new variants and update country-wise prices. Images are not modified through this API.",
+
+        tags: ["Products"],
+
+        // ========================================
+        // PATH PARAMETERS
+        // ========================================
+
+        parameters: [
+            {
+                name: "productId",
+                in: "path",
+                required: true,
+
+                description: "Product ID which you want to update",
+
+                schema: {
+                    type: "integer"
+                },
+
+                example: 10
+            }
+        ],
+
+        // ========================================
+        // REQUEST BODY
+        // ========================================
+
+        requestBody: {
+            required: true,
+
+            content: {
+                "application/json": {
+
+                    schema: {
+                        type: "object",
+
+                        properties: {
+
+                            product_name: {
+                                type: "string",
+                                description: "Updated product name",
+                                example: "Manyavar Gold Ring"
+                            },
+
+                            category_id: {
+                                type: "integer",
+                                description: "Updated category ID",
+                                example: 1
+                            },
+
+                            sub_category_id: {
+                                type: "integer",
+                                description: "Updated subcategory ID",
+                                example: 2
+                            },
+
+                            variants: {
+                                type: "array",
+
+                                description:
+                                    "Existing variants should contain their id. New variants should not contain id.",
+
+                                items: {
+                                    type: "object",
+
+                                    properties: {
+
+                                        id: {
+                                            type: "integer",
+                                            description: "Existing variant ID. Do not send for new variants.",
+                                            example: 25
+                                        },
+
+                                        description: {
+                                            type: "string",
+                                            description: "Variant description",
+                                            example: "Gold ring size 10"
+                                        },
+
+                                        SKU: {
+                                            type: "string",
+                                            description: "Unique product variant SKU",
+                                            example: "RING-GOLD-10"
+                                        },
+
+                                        stock: {
+                                            type: "integer",
+                                            description: "Available stock",
+                                            example: 50
+                                        },
+
+                                        attributes: {
+                                            type: "object",
+                                            description: "Variant attributes",
+
+                                            example: {
+                                                color: "Gold",
+                                                size: "10",
+                                                material: "Gold"
+                                            }
+                                        },
+
+                                        prices: {
+                                            type: "array",
+
+                                            description: "Country-wise variant prices",
+
+                                            items: {
+                                                type: "object",
+
+                                                properties: {
+
+                                                    country_name: {
+                                                        type: "string",
+                                                        example: "India"
+                                                    },
+
+                                                    selling_price: {
+                                                        type: "number",
+                                                        example: 10000
+                                                    },
+
+                                                    mrp_price: {
+                                                        type: "number",
+                                                        example: 12000
+                                                    },
+
+                                                    discount: {
+                                                        type: "number",
+                                                        example: 2000
+                                                    }
+                                                }
+                                            },
+
+                                            example: [
+                                                {
+                                                    country_name: "India",
+                                                    selling_price: 10000,
+                                                    mrp_price: 12000,
+                                                    discount: 2000
+                                                },
+                                                {
+                                                    country_name: "USA",
+                                                    selling_price: 150,
+                                                    mrp_price: 180,
+                                                    discount: 30
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+
+                    // ========================================
+                    // DEFAULT EXAMPLE BODY
+                    // ========================================
+
+                    example: {
+
+                        product_name: "Manyavar Gold Ring",
+
+                        category_id: 1,
+
+                        sub_category_id: 2,
+
+                        variants: [
+                            {
+                                id: 25,
+
+                                description: "Gold ring size 10",
+
+                                SKU: "RING-GOLD-10",
+
+                                stock: 50,
+
+                                attributes: {
+                                    color: "Gold",
+                                    size: "10",
+                                    material: "Gold"
+                                },
+
+                                prices: [
+                                    {
+                                        country_name: "India",
+                                        selling_price: 10000,
+                                        mrp_price: 12000,
+                                        discount: 2000
+                                    },
+                                    {
+                                        country_name: "USA",
+                                        selling_price: 150,
+                                        mrp_price: 180,
+                                        discount: 30
+                                    }
+                                ]
+                            },
+
+                            {
+                                description: "Silver ring size 8",
+
+                                SKU: "RING-SILVER-8",
+
+                                stock: 30,
+
+                                attributes: {
+                                    color: "Silver",
+                                    size: "8",
+                                    material: "Silver"
+                                },
+
+                                prices: [
+                                    {
+                                        country_name: "India",
+                                        selling_price: 5000,
+                                        mrp_price: 6000,
+                                        discount: 1000
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+
+        // ========================================
+        // RESPONSES
+        // ========================================
+
+        responses: {
+
+            "200": {
+                description: "Product updated successfully."
+            },
+
+            "400": {
+                description: "Invalid product, category, subcategory, variant or price data."
+            },
+
+            "401": {
+                description: "Authentication required or invalid token."
+            },
+
+            "403": {
+                description: "Admin authorization failed."
+            },
+
+            "404": {
+                description: "Product or variant not found."
+            },
+
+            "409": {
+                description: "Duplicate SKU or other conflicting data."
+            },
+
+            "500": {
+                description: "Internal server error."
+            }
+        }
+    }
+);
+
+
+// ========================================
+// ADD VARIANT IMAGES
+// ========================================
+registerApi(
+    productRoutes,
+    "post",
+    "/:productId/variants/:variantId/images",
+    [
+        requiredAuth,
+        authorization,
+        ...uploadFiles("productvariant"),
+        addVariantImages
+    ],
+    {
+        basePath: "/api/products",
+        summary: "Add images to product variant",
+        description: "Upload multiple images to an existing product variant.",
+        tags: ["Products"],
+
+        parameters: [
+            {
+                name: "productId",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                },
+                example: 10
+            },
+            {
+                name: "variantId",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                },
+                example: 25
+            }
+        ],
+
+        requestBody: {
+            required: true,
+            content: {
+                "multipart/form-data": {
+                    schema: {
+                        type: "object",
+                        required: ["files"],
+                        properties: {
+                            files: {
+                                type: "array",
+                                items: {
+                                    type: "string",
+                                    format: "binary"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+);
+
+// ========================================
+// DELETE VARIANT IMAGE
+// ========================================
+registerApi(
+    productRoutes,
+    "delete",
+    "/:productId/variants/:variantId/images/:imageId",
+    [
+        requiredAuth,
+        authorization,
+        deleteVariantImage
+    ],
+    {
+        basePath: "/api/products",
+        summary: "Delete product variant image",
+        description: "Delete an image from the database and uploads folder.",
+        tags: ["Products"],
+
+        parameters: [
+            {
+                name: "productId",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                },
+                example: 10
+            },
+            {
+                name: "variantId",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                },
+                example: 25
+            },
+            {
+                name: "imageId",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                },
+                example: 50
+            }
+        ]
+    }
+);
+
+// ========================================
+// DELETE PRODUCT
+// DELETE /api/products/:productId
+// ========================================
+registerApi(
+    productRoutes,
+    "delete",
+    "/:productId",
+    [
+        requiredAuth,
+        authorization,
+        deleteProduct
+    ],
+    {
+        basePath: "/api/products",
+
+        summary: "Delete product",
+
+        description:
+            "Delete a product along with its variants, variant images and country-wise prices. Only admin can perform this operation.",
+
+        tags: ["Products"],
+
+        parameters: [
+            {
+                name: "productId",
+                in: "path",
+                required: true,
+
+                description: "Product ID to delete",
+
+                schema: {
+                    type: "integer"
+                },
+
+                example: 10
+            }
+        ],
+
+        responses: {
+
+            "200": {
+                description: "Product deleted successfully.",
+
+                content: {
+                    "application/json": {
+                        example: {
+                            success: true,
+                            message: "Product deleted successfully.",
+                            data: {
+                                productId: 10,
+                                productName: "Manyavar Gold Ring",
+                                deletedVariants: 2,
+                                deletedImages: 4,
+                                failedImages: []
+                            }
+                        }
+                    }
+                }
+            },
+
+            "400": {
+                description: "Invalid product ID."
+            },
+
+            "401": {
+                description: "Authentication required or invalid token."
+            },
+
+            "403": {
+                description: "Only admin can delete products."
+            },
+
+            "404": {
+                description: "Product not found."
+            },
+
+            "409": {
+                description: "Product is linked with existing records."
+            },
+
+            "500": {
+                description: "Internal server error."
+            }
+        }
+    }
+);
+
+// ========================================
+// DELETE PRODUCT VARIANT
+// DELETE /api/products/:productId/variants/:variantId
+// ========================================
+registerApi(
+    productRoutes,
+    "delete",
+    "/:productId/variants/:variantId",
+    [
+        requiredAuth,
+        authorization,
+        deleteProductVariant
+    ],
+    {
+        basePath: "/api/products",
+
+        summary: "Delete product variant",
+
+        description:
+            "Delete a particular product variant along with its country-wise prices, image records and physical image files. Parent product will not be deleted.",
+
+        tags: ["Products"],
+
+        parameters: [
+            {
+                name: "productId",
+                in: "path",
+                required: true,
+
+                description: "Parent product ID",
+
+                schema: {
+                    type: "integer"
+                },
+
+                example: 10
+            },
+
+            {
+                name: "variantId",
+                in: "path",
+                required: true,
+
+                description: "Product variant ID to delete",
+
+                schema: {
+                    type: "integer"
+                },
+
+                example: 25
+            }
+        ],
+
+        responses: {
+
+            "200": {
+                description: "Product variant deleted successfully.",
+
+                content: {
+                    "application/json": {
+                        example: {
+                            success: true,
+                            message: "Product variant deleted successfully.",
+                            data: {
+                                productId: 10,
+                                variantId: 25,
+                                SKU: "RING-GOLD-10",
+                                deletedImages: 3,
+                                failedImages: []
+                            }
+                        }
+                    }
+                }
+            },
+
+            "400": {
+                description: "Invalid productId or variantId."
+            },
+
+            "401": {
+                description: "Authentication required or invalid token."
+            },
+
+            "403": {
+                description: "Only admin can delete product variants."
+            },
+
+            "404": {
+                description: "Product variant not found."
+            },
+
+            "409": {
+                description: "Variant is linked with existing orders or records."
+            },
+
+            "500": {
+                description: "Internal server error."
+            }
+        }
+    }
+);
 
 export default productRoutes;

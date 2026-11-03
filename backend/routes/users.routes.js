@@ -4,6 +4,7 @@ import uploadFiles from "../middlewares/upload.js";
 import {
     forgetPassword,
     login,
+    logout,
     otp_verify,
     register,
     resendOtp,
@@ -459,5 +460,46 @@ registerApi(
         }
     }
 );
+
+
+// ========================================
+// LOGOUT USER
+// POST /api/auth/logout
+// ========================================
+registerApi(
+    userRoutes,
+    "get",
+    "/logout",
+    [requiredAuth, logout],
+    {
+        basePath: "/api/auth",
+
+        summary: "logout user",
+
+        tags: ["Users"],
+
+
+        responses: {
+            "201": {
+                description: "user logout successfully"
+            },
+
+            "400": {
+                description: "Invalid or missing fields"
+            },
+
+            "500": {
+                description: "Internal server error"
+            }
+        }
+    }
+);
+
+
+
+
+
+
+
 
 export default userRoutes;
