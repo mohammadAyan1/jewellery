@@ -357,6 +357,7 @@ async function attachVariantDetails(req, products, country) {
         // 3. Prices (optional country filter)
         let priceQuery = `
             SELECT
+                id AS variant_price_id,
                 country_name,
                 selling_price,
                 mrp_price,
@@ -402,6 +403,7 @@ async function attachVariantDetails(req, products, country) {
         }
 
         pricesByVariant[price.product_variant_id].push({
+            variant_price_id: price.variant_price_id,
             country_name: price.country_name,
             selling_price: Number(price.selling_price),
             mrp_price: Number(price.mrp_price),

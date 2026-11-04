@@ -1,7 +1,8 @@
 import express from "express";
 import requiredAuth from "../middlewares/auth.js";
-import { createOrder, createOrderSingle } from "../controllers/orders.controllers.js";
+import { createOrder, createOrderSingle, getAllOrderByUser, getAllOrderForAdmin } from "../controllers/orders.controllers.js";
 import { registerApi } from "../utils/apiRoute.js";
+import { authorization } from "../middlewares/authorization.js";
 
 const orderRoutes = express.Router()
 
@@ -165,6 +166,35 @@ registerApi(
     }
 )
 
+// ========================GET ALL ORDER =======================
 
+registerApi(
+    orderRoutes,
+    "get",
+    "/getbyuser",
+    [requiredAuth, getAllOrderByUser],
+    {
+        basePath: "/api/order",
+        summary: "Fetch All user By user",
+        tags: ["order"],
+    }
+
+)
+
+
+
+// ========================GET ALL FOR ADMIN =======================
+registerApi(
+    orderRoutes,
+    "get",
+    "/getall",
+    [requiredAuth, authorization, getAllOrderForAdmin],
+    {
+        basePath: "/api/order",
+        summary: "Fetch All user FOR admin",
+        tags: ["order"],
+    }
+
+)
 
 export default orderRoutes

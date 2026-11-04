@@ -394,6 +394,14 @@ export const verifyPayment = async (req, res) => {
                 [payment.order_id]
             );
 
+
+            await connection.execute(
+                `INSERT INTO order_status(
+            order_id,
+            order_status='CONFIRMED',
+            ) VALUES(?,?)`, [payment.order_id]
+            );
+
             // Payment SUCCESS hone ke baad hi reward used mark karo
             if (payment.rewards_id) {
                 await connection.execute(

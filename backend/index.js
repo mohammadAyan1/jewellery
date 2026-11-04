@@ -22,6 +22,7 @@ import couponRoutes from "./routes/coupons.routes.js";
 import rewardRoutes from "./routes/rewards.routes.js";
 import { addColumn, modifyColumn } from "./utils/manageColumns.js";
 import paymentRoutes from "./routes/payment.routes.js";
+import requiredAuth from "./middlewares/auth.js";
 
 const app = express();
 
@@ -131,6 +132,26 @@ app.use(
 )
 
 
+
+app.use(
+    "/api/me",
+    requiredAuth,
+    async (req, res) => {
+        try {
+            return res.status(200).json({
+                success: true,
+                message: "User fetched successfully",
+                data: req.user
+            });
+        } catch (error) {
+            return res.status(500).json({
+                success: false,
+                message: "Internal server error",
+                error: error.message
+            });
+        }
+    }
+);
 
 
 
@@ -348,7 +369,6 @@ async function startServer() {
             `
         );
 
-
         // coupoun table
         await db.query(
 
@@ -449,8 +469,6 @@ async function startServer() {
 
             `
         );
-
-
 
         // reward table
         await db.query(
@@ -557,10 +575,6 @@ async function startServer() {
             `
         );
 
-
-
-
-
         // order table
         await db.query(`
     CREATE TABLE IF NOT EXISTS orders (
@@ -617,7 +631,6 @@ async function startServer() {
     )
         `);
 
-
         // payment table
         await db.query(`
            CREATE TABLE IF NOT EXISTS payments (
@@ -651,7 +664,6 @@ async function startServer() {
 ) 
         `);
 
-
         await addColumn(
             "orders",
             "subtotal",
@@ -663,7 +675,6 @@ async function startServer() {
             "coupon_discount",
             "DECIMAL(10,2) NOT NULL DEFAULT 0"
         );
-
 
         await addColumn(
             "orders",
@@ -677,12 +688,12 @@ async function startServer() {
             "DECIMAL(10,2) NOT NULL DEFAULT 0"
         );
 
-
         await addColumn(
             "orders",
             "payment_method",
             "ENUM('COD','ONLINE') NOT NULL DEFAULT 'COD'"
         );
+
         await addColumn(
             "order_item",
             "coupon_discount",
@@ -695,20 +706,17 @@ async function startServer() {
             "DECIMAL(10,2) NOT NULL DEFAULT 0"
         );
 
-
         await addColumn(
             "coupons",
             "expiry_date",
             "DATETIME NULL"
         );
 
-
         await addColumn(
             "coupons",
             "max_discount",
             "DECIMAL(10,2) NOT NULL DEFAULT 0"
         );
-
 
         await addColumn(
             "rewards",
@@ -764,6 +772,26 @@ async function startServer() {
             "DECIMAL(10,2) NULL DEFAULT NULL"
         )
 
+
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS order_status(
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            order_id INT NOT NULL,
+            order_status ENUM(
+            'PENDING',
+            'CONFIRMED',
+            'PROCESSING',
+            'SHIPPED',
+            'DELIVERED',
+            'CANCELLED',
+            'RETURN'
+            ) NOT NULL,
+            create_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            FOREIGN KEY (order_id)
+                REFERENCES orders(id)
+                ON DELETE CASCADE
+            )`);
 
 
         const connection = await db.getConnection();

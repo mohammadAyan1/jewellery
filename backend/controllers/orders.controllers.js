@@ -309,6 +309,14 @@ export const createOrder = async (req, res) => {
 
         const orderId = orderResult.insertId;
 
+
+        await connection.execute(
+            `INSERT INTO order_status(
+            order_id,
+            order_status,
+            ) VALUES(?,?)`, [orderId, orderStatus]
+        );
+
         // 8. Order items insert + stock minus (ONLINE me ye stock reserve hai)
         for (const item of items) {
             const [stockUpdate] = await connection.execute(
@@ -699,5 +707,210 @@ export const createOrderSingle = async (req, res) => {
         if (connection) {
             connection.release();
         }
+    }
+};
+
+
+export const getAllOrderByUser = async (req, res) => {
+    try {
+        const { id } = req.user;
+
+        const [result] = await db.execute(
+            `SELECT
+                o.*,
+                oi.id AS order_item_id,
+                oi.product_name,
+                oi.variant_description,
+                oi.product_variant_id,
+                oi.product_variant_price_id,
+                oi.selling_price,
+                oi.mrp_price,
+                oi.discount,
+                oi.country_name,
+                oi.quantity,
+                oi.total_amount AS item_total_amount,
+                oi.coupon_discount AS item_coupon_discount,
+                oi.reward_discount AS item_reward_discount
+
+            FROM orders AS o
+
+            LEFT JOIN order_item AS oi
+                ON oi.order_id = o.id
+
+            WHERE o.user_id = ?
+
+            ORDER BY o.created_at DESC`,
+            [id]
+        );
+
+        // Group order items by order ID
+        const ordersMap = new Map();
+
+        for (const row of result) {
+
+            if (!ordersMap.has(row.id)) {
+                ordersMap.set(row.id, {
+                    id: row.id,
+                    user_id: row.user_id,
+                    created_at: row.created_at,
+                    updated_at: row.updated_at,
+                    rewards_id: row.rewards_id,
+                    coupons_id: row.coupons_id,
+                    subtotal: row.subtotal,
+                    coupon_discount: row.coupon_discount,
+                    reward_discount: row.reward_discount,
+                    total_amount: row.total_amount,
+                    payment_method: row.payment_method,
+                    order_type: row.order_type,
+                    payment_status: row.payment_status,
+                    order_status: row.order_status,
+                    orderItems: []
+                });
+            }
+
+            // Add order items
+            if (row.order_item_id !== null) {
+                ordersMap.get(row.id).orderItems.push({
+                    id: row.order_item_id,
+                    product_name: row.product_name,
+                    variant_description: row.variant_description,
+                    product_variant_id: row.product_variant_id,
+                    product_variant_price_id: row.product_variant_price_id,
+                    selling_price: row.selling_price,
+                    mrp_price: row.mrp_price,
+                    discount: row.discount,
+                    country_name: row.country_name,
+                    quantity: row.quantity,
+                    total_amount: row.item_total_amount,
+                    coupon_discount: row.item_coupon_discount,
+                    reward_discount: row.item_reward_discount
+                });
+            }
+        }
+
+        const orders = Array.from(ordersMap.values());
+
+        return res.status(200).json({
+            success: true,
+            message: "Orders fetched successfully",
+            totalOrders: orders.length,
+            data: orders
+        });
+
+    } catch (error) {
+        console.error("Get All Order Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error",
+            error: error.message
+        });
+    }
+};
+
+
+// get all order for admin with user details 
+export const getAllOrderForAdmin = async (req, res) => {
+    try {
+        // const { id } = req.user;
+
+        const [result] = await db.execute(
+            `SELECT
+                o.*,
+                oi.id AS order_item_id,
+                oi.product_name,
+                oi.variant_description,
+                oi.product_variant_id,
+                oi.product_variant_price_id,
+                oi.selling_price,
+                oi.mrp_price,
+                oi.discount,
+                oi.country_name,
+                oi.quantity,
+                oi.total_amount AS item_total_amount,
+                oi.coupon_discount AS item_coupon_discount,
+                oi.reward_discount AS item_reward_discount,
+                u.name,
+                u.email,
+                u.phone,
+                u.country_code,
+                u.image_url
+
+            FROM orders AS o
+
+            LEFT JOIN order_item AS oi
+                ON oi.order_id = o.id
+            LEFT JOIN users AS u
+                ON o.user_id=u.id
+            ORDER BY o.created_at DESC`,
+        );
+
+        // Group order items by order ID
+        const ordersMap = new Map();
+
+        for (const row of result) {
+
+            if (!ordersMap.has(row.id)) {
+                ordersMap.set(row.id, {
+                    id: row.id,
+                    user_id: row.user_id,
+                    created_at: row.created_at,
+                    updated_at: row.updated_at,
+                    rewards_id: row.rewards_id,
+                    coupons_id: row.coupons_id,
+                    subtotal: row.subtotal,
+                    coupon_discount: row.coupon_discount,
+                    reward_discount: row.reward_discount,
+                    total_amount: row.total_amount,
+                    payment_method: row.payment_method,
+                    order_type: row.order_type,
+                    payment_status: row.payment_status,
+                    order_status: row.order_status,
+                    user_name: row.name,
+                    email: row.email,
+                    phone: row.phone,
+                    country_code: row.country_code,
+                    image_url: row.image_url,
+                    orderItems: []
+                });
+            }
+
+            // Add order items
+            if (row.order_item_id !== null) {
+                ordersMap.get(row.id).orderItems.push({
+                    id: row.order_item_id,
+                    product_name: row.product_name,
+                    variant_description: row.variant_description,
+                    product_variant_id: row.product_variant_id,
+                    product_variant_price_id: row.product_variant_price_id,
+                    selling_price: row.selling_price,
+                    mrp_price: row.mrp_price,
+                    discount: row.discount,
+                    country_name: row.country_name,
+                    quantity: row.quantity,
+                    total_amount: row.item_total_amount,
+                    coupon_discount: row.item_coupon_discount,
+                    reward_discount: row.item_reward_discount
+                });
+            }
+        }
+
+        const orders = Array.from(ordersMap.values());
+
+        return res.status(200).json({
+            success: true,
+            message: "Orders fetched successfully",
+            totalOrders: orders.length,
+            data: orders
+        });
+
+    } catch (error) {
+        console.error("Get All Order Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error",
+            error: error.message
+        });
     }
 };
