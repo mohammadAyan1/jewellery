@@ -23,6 +23,9 @@ import rewardRoutes from "./routes/rewards.routes.js";
 import { addColumn, modifyColumn } from "./utils/manageColumns.js";
 import paymentRoutes from "./routes/payment.routes.js";
 import requiredAuth from "./middlewares/auth.js";
+import addressRoutes from "./routes/address.routes.js";
+import reviewRoutes from "./routes/review.routes.js";
+import userRoutesRoutes from "./routes/user.routes.js";
 
 const app = express();
 
@@ -133,26 +136,21 @@ app.use(
 
 
 
-app.use(
-    "/api/me",
-    requiredAuth,
-    async (req, res) => {
-        try {
-            return res.status(200).json({
-                success: true,
-                message: "User fetched successfully",
-                data: req.user
-            });
-        } catch (error) {
-            return res.status(500).json({
-                success: false,
-                message: "Internal server error",
-                error: error.message
-            });
-        }
-    }
-);
 
+
+// address
+app.use("/api/address", addressRoutes);
+
+
+// review
+app.use("/api/review", reviewRoutes);
+
+
+// auth me
+
+
+
+app.use("/api/user", userRoutesRoutes);
 
 
 // ========================================
@@ -598,6 +596,7 @@ async function startServer() {
             REFERENCES coupons(id)
             ON DELETE SET NULL
         )`);
+
         // order item table
         await db.query(`
     CREATE TABLE IF NOT EXISTS order_item (
@@ -772,7 +771,7 @@ async function startServer() {
             "DECIMAL(10,2) NULL DEFAULT NULL"
         )
 
-
+        // Order status
         await db.query(`
             CREATE TABLE IF NOT EXISTS order_status(
             id INT AUTO_INCREMENT PRIMARY KEY,
@@ -792,6 +791,115 @@ async function startServer() {
                 REFERENCES orders(id)
                 ON DELETE CASCADE
             )`);
+
+        // Address table
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS address(
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            is_default BOOLEAN NOT NULL DEFAULT FALSE,
+            country_code VARCHAR(10),
+            phone DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+            pin_code DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+            city VARCHAR(250),
+            state VARCHAR(250),
+            country VARCHAR(250),
+            create_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id)
+                REFERENCES users(id)
+                ON DELETE CASCADE
+            )`);
+
+
+        await modifyColumn(
+            "address",
+            "phone",
+            "VARCHAR(15) NOT NULL"
+        );
+
+
+        await modifyColumn(
+            "address",
+            "pin_code",
+            "VARCHAR(8) NOT NULL"
+        );
+
+
+        await modifyColumn(
+            "orders",
+            "order_status",
+            `ENUM(
+            'PENDING',
+            'CONFIRMED',
+            'PROCESSING',
+            'SHIPPED',
+            'DELIVERED',
+            'CANCELLED',
+            'RETURN'
+        ) NOT NULL DEFAULT 'PENDING'`
+        )
+
+
+        // review table
+        await db.execute(
+            `
+CREATE TABLE IF NOT EXISTS review (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    order_id INT NOT NULL,
+    order_item_id INT NOT NULL,
+    star TINYINT UNSIGNED NOT NULL,
+    caption TEXT NULL,
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT chk_review_star
+        CHECK (star BETWEEN 1 AND 5),
+
+    FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY (order_id)
+        REFERENCES orders(id)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY (order_item_id)
+        REFERENCES order_item(id)
+        ON DELETE CASCADE,
+
+    UNIQUE KEY unique_user_order_item (user_id, order_item_id)
+)            
+            `
+        )
+
+
+        await db.execute(
+
+            `
+            CREATE TABLE IF NOT EXISTS review_images (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+
+    review_id INT NOT NULL,
+
+    image_url VARCHAR(500) NOT NULL,
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (review_id)
+        REFERENCES review(id)
+        ON DELETE CASCADE,
+
+    INDEX idx_review_id (review_id)
+)
+            
+            `
+        )
+
+
 
 
         const connection = await db.getConnection();

@@ -1,0 +1,209 @@
+import express from "express";
+
+import {
+    createReview,
+    getMyReviews,
+    getAllReviewsForAdmin
+} from "../controllers/review.controllers.js";
+
+import requiredAuth from "../middlewares/auth.js";
+
+import { authorization } from "../middlewares/authorization.js";
+
+import { registerApi } from "../utils/apiRoute.js";
+
+
+const reviewRoutes = express.Router();
+
+
+// ==========================================
+// CREATE REVIEW
+// ==========================================
+
+registerApi(
+    reviewRoutes,
+    "post",
+    "/",
+    [requiredAuth, createReview],
+    {
+        basePath: "/api/review",
+
+        summary: "Create Product Review",
+
+        description: "Logged-in user can review their delivered order item.",
+
+        tags: ["Review"],
+
+        requestBody: {
+
+            required: true,
+
+            content: {
+
+                "application/json": {
+
+                    schema: {
+
+                        type: "object",
+
+                        required: [
+                            "order_id",
+                            "order_item_id",
+                            "star"
+                        ],
+
+                        properties: {
+
+                            order_id: {
+                                type: "integer",
+                                example: 10
+                            },
+
+                            order_item_id: {
+                                type: "integer",
+                                example: 25
+                            },
+
+                            star: {
+                                type: "integer",
+                                minimum: 1,
+                                maximum: 5,
+                                example: 5
+                            },
+
+                            caption: {
+                                type: "string",
+                                example: "Excellent product quality"
+                            },
+
+                            images: {
+                                type: "array",
+                                maxItems: 5,
+                                items: {
+                                    type: "string"
+                                },
+                                example: [
+                                    "https://example.com/image1.jpg",
+                                    "https://example.com/image2.jpg"
+                                ]
+                            }
+
+                        }
+
+                    }
+
+                }
+
+            }
+
+        },
+
+        responses: {
+
+            "201": {
+                description: "Review created successfully"
+            },
+
+            "400": {
+                description: "Invalid review data or order not delivered"
+            },
+
+            "404": {
+                description: "Order or order item not found"
+            },
+
+            "409": {
+                description: "Review already exists"
+            },
+
+            "401": {
+                description: "Unauthorized"
+            }
+
+        }
+
+    }
+);
+
+
+// ==========================================
+// GET MY REVIEWS
+// ==========================================
+
+registerApi(
+    reviewRoutes,
+    "get",
+    "/my",
+    [requiredAuth, getMyReviews],
+    {
+        basePath: "/api/review",
+
+        summary: "Get My Reviews",
+
+        description: "Logged-in user can fetch all their submitted reviews with order, product, variant and image details.",
+
+        tags: ["Review"],
+
+        responses: {
+
+            "200": {
+                description: "User reviews fetched successfully"
+            },
+
+            "401": {
+                description: "Unauthorized"
+            },
+
+            "500": {
+                description: "Internal server error"
+            }
+
+        }
+
+    }
+);
+
+
+// ==========================================
+// GET ALL REVIEWS FOR ADMIN
+// ==========================================
+
+registerApi(
+    reviewRoutes,
+    "get",
+    "/admin/all",
+    [
+        requiredAuth,
+        authorization,
+        getAllReviewsForAdmin
+    ],
+    {
+        basePath: "/api/review",
+
+        summary: "Get All Reviews For Admin",
+
+        description: "Admin can fetch all product reviews.",
+
+        tags: ["Review"],
+
+        responses: {
+
+            "200": {
+                description: "All reviews fetched successfully"
+            },
+
+            "401": {
+                description: "Unauthorized"
+            },
+
+            "403": {
+                description: "Forbidden"
+            }
+
+        }
+
+    }
+);
+
+
+export default reviewRoutes;

@@ -1,6 +1,6 @@
 import express from "express";
 import requiredAuth from "../middlewares/auth.js";
-import { createOrder, createOrderSingle, getAllOrderByUser, getAllOrderForAdmin } from "../controllers/orders.controllers.js";
+import { createOrder, createOrderSingle, getAllOrderByUser, getAllOrderForAdmin, updateOrderStatus } from "../controllers/orders.controllers.js";
 import { registerApi } from "../utils/apiRoute.js";
 import { authorization } from "../middlewares/authorization.js";
 
@@ -196,5 +196,98 @@ registerApi(
     }
 
 )
+
+
+// update order status
+
+
+// UPDATE ORDER STATUS (ADMIN)
+
+registerApi(
+    orderRoutes,
+    "put",
+    "/:orderId/status",
+    [
+        requiredAuth,
+        authorization,
+        updateOrderStatus
+    ],
+    {
+        basePath: "/api/order",
+
+        summary: "Update Order Status",
+
+        description: "Admin can update order status and maintain order status history.",
+
+        tags: ["order"],
+
+        parameters: [
+            {
+                name: "orderId",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                },
+                example: 1
+            }
+        ],
+
+        requestBody: {
+            required: true,
+            content: {
+                "application/json": {
+                    schema: {
+                        type: "object",
+                        required: ["order_status"],
+                        properties: {
+                            order_status: {
+                                type: "string",
+                                enum: [
+                                    "PENDING",
+                                    "CONFIRMED",
+                                    "PROCESSING",
+                                    "SHIPPED",
+                                    "DELIVERED",
+                                    "CANCELLED",
+                                    "RETURN"
+                                ],
+                                example: "SHIPPED"
+                            }
+                        }
+                    },
+
+                    example: {
+                        order_status: "SHIPPED"
+                    }
+                }
+            }
+        },
+
+        responses: {
+            "200": {
+                description: "Order status updated successfully"
+            },
+            "400": {
+                description: "Invalid order status"
+            },
+            "401": {
+                description: "Unauthorized"
+            },
+            "403": {
+                description: "Forbidden"
+            },
+            "404": {
+                description: "Order not found"
+            },
+            "500": {
+                description: "Internal server error"
+            }
+        }
+    }
+);
+
+
+
 
 export default orderRoutes
