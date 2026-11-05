@@ -1148,3 +1148,161 @@ export const logout = async (req, res) => {
         });
     }
 };
+
+
+
+export const getAllUser = async (req, res) => {
+    try {
+
+        const [result] = await db.execute(`
+SELECT
+id,
+    name,
+    email,
+    phone,
+    country_code,
+    role,
+    image_url,
+    otp_verify,
+    otp_expiry,
+    created_at,
+    updated_at
+            FROM users
+            ORDER BY created_at DESC
+    `);
+
+        return res.status(200).json({
+            success: true,
+            message: "All users fetched successfully.",
+            totalUsers: result.length,
+            data: result
+        });
+
+    } catch (error) {
+
+        console.error("Get All User Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to fetch users.",
+            error: error.message
+        });
+    }
+};
+
+
+
+
+
+
+export const toggleUser = async (req, res) => {
+
+    let connection;
+    let transactionStarted = false;
+
+    try {
+
+        // 1. Get Target User ID
+        const userId = Number(req.params.userId);
+
+        console.log(userId);
+
+
+        if (!Number.isInteger(userId) || userId <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid user ID is required."
+            });
+        }
+
+        // 2. Get Database Connection
+        connection = await db.getConnection();
+
+        // 3. Start Transaction
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        // 4. Find User
+        const [users] = await connection.execute(
+            `
+            SELECT id, is_deactive
+            FROM users
+            WHERE id = ?
+    LIMIT 1
+            FOR UPDATE
+    `,
+            [userId]
+        );
+
+        if (users.length === 0) {
+            await connection.rollback();
+            transactionStarted = false;
+
+            return res.status(404).json({
+                success: false,
+                message: "User not found."
+            });
+        }
+
+        // 5. Toggle User Status
+        const currentStatus = Number(users[0].is_deactive);
+
+        const newStatus = currentStatus === 0 ? 1 : 0;
+
+        // 6. Update User
+        const [result] = await connection.execute(
+            `
+            UPDATE users
+            SET is_deactive = ?
+    WHERE id = ?
+        `,
+            [newStatus, userId]
+        );
+
+        if (result.affectedRows !== 1) {
+            throw new Error("User status update failed.");
+        }
+
+        // 7. Commit Transaction
+        await connection.commit();
+        transactionStarted = false;
+
+        // 8. Success Response
+        return res.status(200).json({
+            success: true,
+            message: newStatus === 1
+                ? "User deactivated successfully."
+                : "User activated successfully.",
+
+            data: {
+                userId,
+                is_deactive: newStatus,
+                status: newStatus === 1 ? "DEACTIVATED" : "ACTIVE"
+            }
+        });
+
+    } catch (error) {
+
+        if (connection && transactionStarted) {
+            try {
+                await connection.rollback();
+            } catch (rollbackError) {
+                console.error("Rollback Error:", rollbackError);
+            }
+        }
+
+        console.error("Toggle User Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Server error while updating user status."
+        });
+
+    } finally {
+
+        if (connection) {
+            connection.release();
+        }
+
+    }
+};

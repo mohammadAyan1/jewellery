@@ -168,7 +168,8 @@ export const createProduct = async (req, res) => {
 
         const productId = productResult.insertId;
         const createdVariants = [];
-
+        let product_variant_id_array = null
+        let product_variant_price_id_array = null
         // 3. Create variants and related records
         for (let index = 0; index < variants.length; index++) {
             const variant = variants[index];
@@ -191,6 +192,8 @@ export const createProduct = async (req, res) => {
             );
 
             const variantId = variantResult.insertId;
+
+            // product_variant_id_array.push(variantId)
 
             // 4. Save all images mapped to this variant
             const variantImages = files.filter(
@@ -239,7 +242,7 @@ export const createProduct = async (req, res) => {
                     );
                 }
 
-                await connection.execute(
+                const [variant_price_Result] = await connection.execute(
                     `INSERT INTO variant_price (
                         country_name,
                         selling_price,
@@ -255,6 +258,23 @@ export const createProduct = async (req, res) => {
                         variantId
                     ]
                 );
+
+                // product_variant_price_id_array.push(variant_Result.insertId);
+
+
+                await connection.execute(
+                    `INSERT INTO product_record(
+                        product_id,
+                        variant_id,
+                        variant_price_id,
+                        selling_price,
+                        mrp_price,
+                        discount,
+                        stock
+                    )VALUES(?, ?, ?, ?, ?, ?, ?)`, [productId, variantId, variant_price_Result.insertId, sellingPrice, mrpPrice, discount, variant.stock]
+                )
+
+
             }
 
             createdVariants.push({
@@ -263,6 +283,8 @@ export const createProduct = async (req, res) => {
                 images: variantImages.map(image => image.path)
             });
         }
+
+
 
         await connection.commit();
         transactionStarted = false;

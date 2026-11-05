@@ -1,7 +1,9 @@
 import express from "express";
-import { clearCart, createsCart, decreaseCartItem, getCart, increaseCartItem, removeCartItem } from "../controllers/carts.controllers.js";
+import { clearCart, createsCart, decreaseCartItem, getAllCart, getAllCartByUserId, getCart, increaseCartItem, removeCartItem } from "../controllers/carts.controllers.js";
 import { optinalAuth } from "../middlewares/optionalAuth.js";
 import { registerApi } from "../utils/apiRoute.js";
+import requiredAuth from "../middlewares/auth.js";
+import { authorization } from "../middlewares/authorization.js";
 
 const cartRoutes = express.Router()
 // CREATE
@@ -313,6 +315,67 @@ registerApi(
         responses: {
             "200": {
                 description: "Cart cleared successfully."
+            },
+            "401": {
+                description: "User or guest authentication required."
+            }
+        }
+    }
+);
+
+// ========================================
+// 5. GET ALL USER CART
+// GET /api/cart/getall
+// ========================================
+registerApi(
+    cartRoutes,
+    "get",
+    "/getall",
+    [requiredAuth, authorization, getAllCart],
+    {
+        basePath: "/api/cart",
+        summary: "get All cart",
+        description: "Get All the cart data for admin with user data.",
+        tags: ["Cart"],
+        responses: {
+            "200": {
+                description: "Get All cart data successfully."
+            },
+            "401": {
+                description: "User or guest authentication required."
+            }
+        }
+    }
+);
+
+
+// ========================================
+// 6. GET USER CART BY ID
+// GET /api/cart/get-cart-by-user
+// ========================================
+registerApi(
+    cartRoutes,
+    "get",
+    "/get-cart-by-user/:userId",
+    [requiredAuth, authorization, getAllCartByUserId],
+    {
+        basePath: "/api/cart",
+        summary: "get All cart",
+        description: "Get All the cart data for admin with user data by user id.",
+        tags: ["Cart"],
+        parameters: [
+            {
+                name: "userId",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                }
+            }
+        ],
+        responses: {
+            "200": {
+                description: "Get All cart data by user successfully."
             },
             "401": {
                 description: "User or guest authentication required."

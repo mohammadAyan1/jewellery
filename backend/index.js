@@ -26,6 +26,7 @@ import requiredAuth from "./middlewares/auth.js";
 import addressRoutes from "./routes/address.routes.js";
 import reviewRoutes from "./routes/review.routes.js";
 import userRoutesRoutes from "./routes/user.routes.js";
+import adminUsageRoutes from "./routes/adminUsage.routes.js";
 
 const app = express();
 
@@ -89,69 +90,44 @@ app.use(
 // ========================================
 
 // USER
-app.use(
-    "/api/auth",
-    userRoutes
-);
+app.use("/api/auth", userRoutes);
+
 // CATEGORY
-app.use(
-    "/api/category",
-    categoryRoutes
-);
+app.use("/api/category", categoryRoutes);
+
 // SUBCATEGORY
-app.use(
-    "/api/sub_category",
-    subCategoryRoutes
-);
+app.use("/api/sub_category", subCategoryRoutes);
+
 // PRODUCT
-app.use(
-    "/api/products",
-    productRoutes
-);
+app.use("/api/products", productRoutes);
+
 // CART
-app.use(
-    "/api/cart",
-    cartRoutes
-)
+app.use("/api/cart", cartRoutes)
+
 // REWARD
-app.use(
-    "/api/reward",
-    rewardRoutes
-)
+app.use("/api/reward", rewardRoutes)
+
 // COUPON
-app.use(
-    "/api/coupon",
-    couponRoutes
-)
+app.use("/api/coupon", couponRoutes)
+
 // ORDER
-app.use(
-    "/api/order",
-    orderRoutes
-)
+app.use("/api/order", orderRoutes)
+
 // PAYMENTS
-app.use(
-    "/api/payment",
-    paymentRoutes
-)
-
-
-
-
+app.use("/api/payment", paymentRoutes)
 
 // address
 app.use("/api/address", addressRoutes);
 
-
 // review
 app.use("/api/review", reviewRoutes);
 
-
 // auth me
-
-
-
 app.use("/api/user", userRoutesRoutes);
 
+// reward usage
+
+app.use("/api/admin", adminUsageRoutes);
 
 // ========================================
 // ERROR HANDLER
@@ -876,7 +852,7 @@ CREATE TABLE IF NOT EXISTS review (
             `
         )
 
-
+        // review images
         await db.execute(
 
             `
@@ -899,8 +875,37 @@ CREATE TABLE IF NOT EXISTS review (
             `
         )
 
+        // product record
+        await db.execute(
+            `CREATE TABLE IF NOT EXISTS product_record(
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                product_id INT NOT NULL,
+                variant_id INT NOT NULL,
+                variant_price_id INT NOT NULL,
+                selling_price DECIMAL(10,2) DEFAULT(0.00),
+                mrp_price DECIMAL(10,2) DEFAULT(0.00),
+                discount DECIMAL(10,2) DEFAULT(0.00),
+                stock DECIMAL(10,2) DEFAULT(0.00),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    ON UPDATE CURRENT_TIMESTAMP,
 
+                FOREIGN KEY(product_id)
+                    REFERENCES product(id)
+                    ON DELETE CASCADE,
 
+                
+                FOREIGN KEY(variant_id)
+                    REFERENCES product_variant(id)
+                    ON DELETE CASCADE,
+
+                FOREIGN KEY(variant_price_id)
+                    REFERENCES variant_price(id)
+                    ON DELETE CASCADE
+
+                    
+            )`
+        )
 
         const connection = await db.getConnection();
 

@@ -826,4 +826,834 @@ export const clearCart = async (req, res) => {
     }
 };
 
+// ========================================
+// 5. GET ALL CART DAT WITH USER DATA
+// ========================================
+export const getAllCart = async (req, res) => {
+    try {
 
+        // =====================================
+        // 1. Fetch All Carts With User Details
+        // =====================================
+
+        const [carts] = await db.execute(`
+            SELECT
+                ca.id AS cartId,
+                ca.user_id AS userId,
+                ca.guest_id AS guestId,
+                ca.status AS cartStatus,
+                ca.created_at AS cartCreatedAt,
+                ca.updated_at AS cartUpdatedAt,
+
+                u.id AS user_id,
+                u.name AS userName,
+                u.email AS userEmail,
+                u.phone AS userPhone,
+                u.country_code AS countryCode,
+                u.image_url AS userImage
+
+            FROM cart ca
+
+            LEFT JOIN users u
+                ON u.id = ca.user_id
+
+            ORDER BY ca.created_at DESC
+        `);
+
+
+        // =====================================
+        // 2. No Cart Found
+        // =====================================
+
+        if (carts.length === 0) {
+            return res.status(200).json({
+                success: true,
+                message: "No carts found.",
+                data: {
+                    carts: [],
+                    totalCarts: 0,
+                    totalUsers: 0,
+                    totalItems: 0,
+                    totalQuantity: 0,
+                    subtotal: 0
+                }
+            });
+        }
+
+
+        // =====================================
+        // 3. Fetch All Cart Items
+        // =====================================
+
+        const [items] = await db.execute(`
+            SELECT
+
+                ci.id AS cartItemId,
+                ci.cart_id AS cartId,
+                ci.quantity AS cartQuantity,
+                ci.created_at AS cartItemCreatedAt,
+                ci.updated_at AS cartItemUpdatedAt,
+
+                vp.id AS variantPriceId,
+                vp.country_name AS countryName,
+                vp.selling_price AS sellingPrice,
+                vp.mrp_price AS mrpPrice,
+                vp.discount AS discount,
+                vp.created_at AS priceCreatedAt,
+                vp.updated_at AS priceUpdatedAt,
+
+                pv.id AS variantId,
+                pv.description AS variantDescription,
+                pv.SKU AS SKU,
+                pv.attributes AS attributes,
+                pv.stock AS stock,
+                pv.created_at AS variantCreatedAt,
+                pv.updated_at AS variantUpdatedAt,
+
+                p.id AS productId,
+                p.product_name AS productName,
+                p.created_at AS productCreatedAt,
+                p.updated_at AS productUpdatedAt,
+
+                cat.id AS categoryId,
+                cat.category_name AS categoryName,
+
+                sc.id AS subCategoryId,
+                sc.sub_category_name AS subCategoryName,
+
+                (
+                    SELECT COALESCE(
+                        JSON_ARRAYAGG(
+                            JSON_OBJECT(
+                                'id', vi.id,
+                                'image', vi.image
+                            )
+                        ),
+                        JSON_ARRAY()
+                    )
+                    FROM variant_image vi
+                    WHERE vi.product_variant_id = pv.id
+                ) AS variantImages
+
+            FROM cart_items ci
+
+            LEFT JOIN variant_price vp
+                ON vp.id = ci.product_variant_price_id
+
+            LEFT JOIN product_variant pv
+                ON pv.id = vp.product_variant_id
+
+            LEFT JOIN product p
+                ON p.id = pv.product_id
+
+            LEFT JOIN category cat
+                ON cat.id = p.category_id
+
+            LEFT JOIN sub_category sc
+                ON sc.id = p.sub_category_id
+
+            ORDER BY ci.created_at DESC
+        `);
+
+
+        // =====================================
+        // 4. JSON Parser
+        // =====================================
+
+        const parseJSON = (value, fallback = null) => {
+
+            if (value === null || value === undefined) {
+                return fallback;
+            }
+
+            if (typeof value !== "string") {
+                return value;
+            }
+
+            try {
+                return JSON.parse(value);
+            } catch {
+                return fallback;
+            }
+        };
+
+
+        // =====================================
+        // 5. Group Cart Items By Cart ID
+        // =====================================
+
+        const cartItemsMap = new Map();
+
+        for (const item of items) {
+
+            if (!cartItemsMap.has(item.cartId)) {
+                cartItemsMap.set(item.cartId, []);
+            }
+
+            const quantity = Number(item.cartQuantity || 0);
+
+            const sellingPrice = Number(item.sellingPrice || 0);
+
+            const mrpPrice = Number(item.mrpPrice || 0);
+
+            const images = parseJSON(item.variantImages, []);
+
+            const formattedItem = {
+
+                cartItemId: item.cartItemId,
+
+                cartId: item.cartId,
+
+                quantity,
+
+                createdAt: item.cartItemCreatedAt,
+
+                updatedAt: item.cartItemUpdatedAt,
+
+                // Product Details
+                product: item.productId ? {
+
+                    id: item.productId,
+
+                    name: item.productName,
+
+                    createdAt: item.productCreatedAt,
+
+                    updatedAt: item.productUpdatedAt,
+
+                    // Category Details
+                    category: item.categoryId ? {
+
+                        id: item.categoryId,
+
+                        name: item.categoryName
+
+                    } : null,
+
+                    // SubCategory Details
+                    subCategory: item.subCategoryId ? {
+
+                        id: item.subCategoryId,
+
+                        name: item.subCategoryName
+
+                    } : null
+
+                } : null,
+
+                // Variant Details
+                variant: item.variantId ? {
+
+                    id: item.variantId,
+
+                    description: item.variantDescription,
+
+                    SKU: item.SKU,
+
+                    attributes: parseJSON(
+                        item.attributes,
+                        item.attributes
+                    ),
+
+                    stock: Number(item.stock || 0),
+
+                    images: Array.isArray(images) ? images : [],
+
+                    createdAt: item.variantCreatedAt,
+
+                    updatedAt: item.variantUpdatedAt
+
+                } : null,
+
+                // Variant Price Details
+                price: item.variantPriceId ? {
+
+                    id: item.variantPriceId,
+
+                    countryName: item.countryName,
+
+                    sellingPrice,
+
+                    mrpPrice,
+
+                    discount: Number(item.discount || 0),
+
+                    createdAt: item.priceCreatedAt,
+
+                    updatedAt: item.priceUpdatedAt
+
+                } : null,
+
+                // Total Price
+                itemTotal: Number(
+                    (sellingPrice * quantity).toFixed(2)
+                )
+
+            };
+
+            cartItemsMap.get(item.cartId).push(formattedItem);
+        }
+
+
+        // =====================================
+        // 6. Format All Carts
+        // =====================================
+
+        const formattedCarts = carts.map((cart) => {
+
+            const cartItems = cartItemsMap.get(cart.cartId) || [];
+
+            const totalQuantity = cartItems.reduce(
+                (total, item) => total + item.quantity,
+                0
+            );
+
+            const subtotal = Number(
+                cartItems.reduce(
+                    (total, item) => total + item.itemTotal,
+                    0
+                ).toFixed(2)
+            );
+
+            return {
+
+                cartId: cart.cartId,
+
+                userId: cart.userId,
+
+                guestId: cart.guestId,
+
+                status: cart.cartStatus,
+
+                createdAt: cart.cartCreatedAt,
+
+                updatedAt: cart.cartUpdatedAt,
+
+                // User Details
+                user: cart.userId ? {
+
+                    id: cart.user_id,
+
+                    name: cart.userName,
+
+                    email: cart.userEmail,
+
+                    phone: cart.userPhone,
+
+                    countryCode: cart.countryCode,
+
+                    image: cart.userImage
+
+                } : null,
+
+                // Cart Items
+                items: cartItems,
+
+                totalItems: cartItems.length,
+
+                totalQuantity,
+
+                subtotal
+
+            };
+
+        });
+
+
+        // =====================================
+        // 7. Overall Cart Statistics
+        // =====================================
+
+        const totalItems = formattedCarts.reduce(
+            (total, cart) => total + cart.totalItems,
+            0
+        );
+
+        const totalQuantity = formattedCarts.reduce(
+            (total, cart) => total + cart.totalQuantity,
+            0
+        );
+
+        const subtotal = Number(
+            formattedCarts.reduce(
+                (total, cart) => total + cart.subtotal,
+                0
+            ).toFixed(2)
+        );
+
+        const totalUsers = new Set(
+            formattedCarts
+                .map(cart => cart.userId)
+                .filter(id => id !== null && id !== undefined)
+        ).size;
+
+
+        // =====================================
+        // 8. Final Response
+        // =====================================
+
+        return res.status(200).json({
+
+            success: true,
+
+            message: "All users cart fetched successfully.",
+
+            data: {
+
+                carts: formattedCarts,
+
+                totalCarts: formattedCarts.length,
+
+                totalUsers,
+
+                totalItems,
+
+                totalQuantity,
+
+                subtotal
+
+            }
+
+        });
+
+    } catch (error) {
+
+        console.error("Get All Cart Error:", error);
+
+        return res.status(500).json({
+
+            success: false,
+
+            message: "Failed to fetch all carts.",
+
+            error: error.message
+
+        });
+    }
+};
+
+
+
+// ========================================
+// 6. GET USER CART DATA WITH USER DATA BY USER ID
+// ========================================
+export const getAllCartByUserId = async (req, res) => {
+    try {
+
+        // =====================================
+        // 1. Validate User ID
+        // =====================================
+
+        const userId = Number(req.params.userId);
+
+        if (!Number.isInteger(userId) || userId <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid user ID is required."
+            });
+        }
+
+
+        // =====================================
+        // 2. Fetch User Carts With User Details
+        // =====================================
+
+        const [carts] = await db.execute(
+            `
+            SELECT
+                ca.id AS cartId,
+                ca.user_id AS userId,
+                ca.guest_id AS guestId,
+                ca.status AS cartStatus,
+                ca.created_at AS cartCreatedAt,
+                ca.updated_at AS cartUpdatedAt,
+
+                u.id AS user_id,
+                u.name AS userName,
+                u.email AS userEmail,
+                u.phone AS userPhone,
+                u.country_code AS countryCode,
+                u.image_url AS userImage
+
+            FROM cart ca
+
+            LEFT JOIN users u
+                ON u.id = ca.user_id
+
+            WHERE ca.user_id = ?
+
+            ORDER BY ca.created_at DESC
+            `,
+            [userId]
+        );
+
+
+        // =====================================
+        // 3. No Cart Found
+        // =====================================
+
+        if (carts.length === 0) {
+            return res.status(200).json({
+                success: true,
+                message: "No cart found for this user.",
+                data: {
+                    carts: [],
+                    totalCarts: 0,
+                    totalItems: 0,
+                    totalQuantity: 0,
+                    subtotal: 0
+                }
+            });
+        }
+
+
+        // =====================================
+        // 4. Fetch All Cart Items Of User
+        // =====================================
+
+        const [items] = await db.execute(
+            `
+            SELECT
+
+                ci.id AS cartItemId,
+                ci.cart_id AS cartId,
+                ci.quantity AS cartQuantity,
+                ci.created_at AS cartItemCreatedAt,
+                ci.updated_at AS cartItemUpdatedAt,
+
+                vp.id AS variantPriceId,
+                vp.country_name AS countryName,
+                vp.selling_price AS sellingPrice,
+                vp.mrp_price AS mrpPrice,
+                vp.discount AS discount,
+                vp.created_at AS priceCreatedAt,
+                vp.updated_at AS priceUpdatedAt,
+
+                pv.id AS variantId,
+                pv.description AS variantDescription,
+                pv.SKU AS SKU,
+                pv.attributes AS attributes,
+                pv.stock AS stock,
+                pv.created_at AS variantCreatedAt,
+                pv.updated_at AS variantUpdatedAt,
+
+                p.id AS productId,
+                p.product_name AS productName,
+                p.created_at AS productCreatedAt,
+                p.updated_at AS productUpdatedAt,
+
+                cat.id AS categoryId,
+                cat.category_name AS categoryName,
+
+                sc.id AS subCategoryId,
+                sc.sub_category_name AS subCategoryName,
+
+                (
+                    SELECT COALESCE(
+                        JSON_ARRAYAGG(
+                            JSON_OBJECT(
+                                'id', vi.id,
+                                'image', vi.image
+                            )
+                        ),
+                        JSON_ARRAY()
+                    )
+                    FROM variant_image vi
+                    WHERE vi.product_variant_id = pv.id
+                ) AS variantImages
+
+            FROM cart_items ci
+
+            INNER JOIN cart ca
+                ON ca.id = ci.cart_id
+
+            LEFT JOIN variant_price vp
+                ON vp.id = ci.product_variant_price_id
+
+            LEFT JOIN product_variant pv
+                ON pv.id = vp.product_variant_id
+
+            LEFT JOIN product p
+                ON p.id = pv.product_id
+
+            LEFT JOIN category cat
+                ON cat.id = p.category_id
+
+            LEFT JOIN sub_category sc
+                ON sc.id = p.sub_category_id
+
+            WHERE ca.user_id = ?
+
+            ORDER BY ci.created_at DESC
+            `,
+            [userId]
+        );
+
+
+        // =====================================
+        // 5. JSON Parser
+        // =====================================
+
+        const parseJSON = (value, fallback = null) => {
+
+            if (value === null || value === undefined) {
+                return fallback;
+            }
+
+            if (typeof value !== "string") {
+                return value;
+            }
+
+            try {
+                return JSON.parse(value);
+            } catch {
+                return fallback;
+            }
+        };
+
+
+        // =====================================
+        // 6. Group Items By Cart ID
+        // =====================================
+
+        const cartItemsMap = new Map();
+
+        for (const item of items) {
+
+            if (!cartItemsMap.has(item.cartId)) {
+                cartItemsMap.set(item.cartId, []);
+            }
+
+            const quantity = Number(item.cartQuantity || 0);
+
+            const sellingPrice = Number(item.sellingPrice || 0);
+
+            const mrpPrice = Number(item.mrpPrice || 0);
+
+            const images = parseJSON(item.variantImages, []);
+
+            const formattedItem = {
+
+                cartItemId: item.cartItemId,
+
+                cartId: item.cartId,
+
+                quantity,
+
+                createdAt: item.cartItemCreatedAt,
+
+                updatedAt: item.cartItemUpdatedAt,
+
+                // Product Details
+                product: item.productId ? {
+
+                    id: item.productId,
+
+                    name: item.productName,
+
+                    createdAt: item.productCreatedAt,
+
+                    updatedAt: item.productUpdatedAt,
+
+                    category: item.categoryId ? {
+
+                        id: item.categoryId,
+
+                        name: item.categoryName
+
+                    } : null,
+
+                    subCategory: item.subCategoryId ? {
+
+                        id: item.subCategoryId,
+
+                        name: item.subCategoryName
+
+                    } : null
+
+                } : null,
+
+                // Variant Details
+                variant: item.variantId ? {
+
+                    id: item.variantId,
+
+                    description: item.variantDescription,
+
+                    SKU: item.SKU,
+
+                    attributes: parseJSON(
+                        item.attributes,
+                        item.attributes
+                    ),
+
+                    stock: Number(item.stock || 0),
+
+                    images: Array.isArray(images) ? images : [],
+
+                    createdAt: item.variantCreatedAt,
+
+                    updatedAt: item.variantUpdatedAt
+
+                } : null,
+
+                // Price Details
+                price: item.variantPriceId ? {
+
+                    id: item.variantPriceId,
+
+                    countryName: item.countryName,
+
+                    sellingPrice,
+
+                    mrpPrice,
+
+                    discount: Number(item.discount || 0),
+
+                    createdAt: item.priceCreatedAt,
+
+                    updatedAt: item.priceUpdatedAt
+
+                } : null,
+
+                // Item Total
+                itemTotal: Number(
+                    (sellingPrice * quantity).toFixed(2)
+                )
+
+            };
+
+            cartItemsMap.get(item.cartId).push(formattedItem);
+        }
+
+
+        // =====================================
+        // 7. Format All User Carts
+        // =====================================
+
+        const formattedCarts = carts.map((cart) => {
+
+            const cartItems = cartItemsMap.get(cart.cartId) || [];
+
+            const totalQuantity = cartItems.reduce(
+                (total, item) => total + item.quantity,
+                0
+            );
+
+            const subtotal = Number(
+                cartItems.reduce(
+                    (total, item) => total + item.itemTotal,
+                    0
+                ).toFixed(2)
+            );
+
+            return {
+
+                cartId: cart.cartId,
+
+                userId: cart.userId,
+
+                guestId: cart.guestId,
+
+                status: cart.cartStatus,
+
+                createdAt: cart.cartCreatedAt,
+
+                updatedAt: cart.cartUpdatedAt,
+
+                // User Details
+                user: {
+
+                    id: cart.user_id,
+
+                    name: cart.userName,
+
+                    email: cart.userEmail,
+
+                    phone: cart.userPhone,
+
+                    countryCode: cart.countryCode,
+
+                    image: cart.userImage
+
+                },
+
+                // Cart Items
+                items: cartItems,
+
+                totalItems: cartItems.length,
+
+                totalQuantity,
+
+                subtotal
+
+            };
+
+        });
+
+
+        // =====================================
+        // 8. Overall Statistics
+        // =====================================
+
+        const totalItems = formattedCarts.reduce(
+            (total, cart) => total + cart.totalItems,
+            0
+        );
+
+        const totalQuantity = formattedCarts.reduce(
+            (total, cart) => total + cart.totalQuantity,
+            0
+        );
+
+        const subtotal = Number(
+            formattedCarts.reduce(
+                (total, cart) => total + cart.subtotal,
+                0
+            ).toFixed(2)
+        );
+
+
+        // =====================================
+        // 9. Final Response
+        // =====================================
+
+        return res.status(200).json({
+
+            success: true,
+
+            message: "User cart fetched successfully.",
+
+            data: {
+
+                userId,
+
+                carts: formattedCarts,
+
+                totalCarts: formattedCarts.length,
+
+                totalItems,
+
+                totalQuantity,
+
+                subtotal
+
+            }
+
+        });
+
+    } catch (error) {
+
+        console.error("Get User Cart Error:", error);
+
+        return res.status(500).json({
+
+            success: false,
+
+            message: "Failed to fetch user cart.",
+
+            error: error.message
+
+        });
+    }
+};
