@@ -28,7 +28,8 @@ import reviewRoutes from "./routes/review.routes.js";
 import userRoutesRoutes from "./routes/user.routes.js";
 import adminUsageRoutes from "./routes/adminUsage.routes.js";
 import adminDashboardRoutes from "./routes/adminDashboard.routes.js";
-import productRecordRoutes from "./routes/productRecord.routes.js";
+// import productStockRoutes from "./routes/productStock.routes.js";
+
 
 
 const app = express();
@@ -135,7 +136,7 @@ app.use("/api/admin", adminUsageRoutes);
 app.use("/api/admin", adminDashboardRoutes);
 
 // product record
-app.use("/api/admin/product-record", productRecordRoutes);
+// app.use("/api/admin/product-stock", productStockRoutes);
 // ========================================
 // ERROR HANDLER
 // ========================================
