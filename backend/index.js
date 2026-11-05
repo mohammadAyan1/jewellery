@@ -27,6 +27,9 @@ import addressRoutes from "./routes/address.routes.js";
 import reviewRoutes from "./routes/review.routes.js";
 import userRoutesRoutes from "./routes/user.routes.js";
 import adminUsageRoutes from "./routes/adminUsage.routes.js";
+import adminDashboardRoutes from "./routes/adminDashboard.routes.js";
+import productRecordRoutes from "./routes/productRecord.routes.js";
+
 
 const app = express();
 
@@ -49,7 +52,7 @@ app.use(cookieParser());
 
 app.use(
     cors({
-        origin: [process.env.CLIENT_URL || "http://localhost:5173", "http://localhost:3001"],
+        origin: [process.env.CLIENT_URL || "http://localhost:5173", "http://localhost:3001", "https://jewelry-chi-silk.vercel.app", "https://admin-jewellery.vercel.app"],
         credentials: true
     })
 );
@@ -126,9 +129,13 @@ app.use("/api/review", reviewRoutes);
 app.use("/api/user", userRoutesRoutes);
 
 // reward usage
-
 app.use("/api/admin", adminUsageRoutes);
 
+// admin dashboard 
+app.use("/api/admin", adminDashboardRoutes);
+
+// product record
+app.use("/api/admin/product-record", productRecordRoutes);
 // ========================================
 // ERROR HANDLER
 // ========================================

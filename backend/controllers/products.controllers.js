@@ -168,8 +168,7 @@ export const createProduct = async (req, res) => {
 
         const productId = productResult.insertId;
         const createdVariants = [];
-        let product_variant_id_array = null
-        let product_variant_price_id_array = null
+
         // 3. Create variants and related records
         for (let index = 0; index < variants.length; index++) {
             const variant = variants[index];
@@ -231,16 +230,34 @@ export const createProduct = async (req, res) => {
                 const mrpPrice = Number(price.mrp_price);
 
 
-                const discount = price.discount || 0.00
+                // const discount = price.discount || 0.00
+
+                // if (
+                //     !Number.isFinite(discount) ||
+                //     discount < 0
+                // ) {
+                //     throw new Error(
+                //         `Invalid discount for SKU ${variant.SKU}`
+                //     );
+                // }
+
+
+                const discount = Number(price.discount ?? 0);
 
                 if (
                     !Number.isFinite(discount) ||
                     discount < 0
                 ) {
+                    throw new Error(`Invalid discount for SKU ${variant.SKU}`);
+                }
+
+
+                if (sellingPrice > mrpPrice) {
                     throw new Error(
-                        `Invalid discount for SKU ${variant.SKU}`
+                        `Selling price cannot be greater than MRP for SKU ${variant.SKU}`
                     );
                 }
+
 
                 const [variant_price_Result] = await connection.execute(
                     `INSERT INTO variant_price (
@@ -1040,154 +1057,6 @@ export const updateProduct = async (req, res) => {
 // ========================================
 // ADD VARIANT IMAGES
 // ========================================
-
-// export const addVariantImages = async (req, res) => {
-
-//     let connection;
-//     let transactionStarted = false;
-
-//     // const files = req.files || [];
-//     const files = req.organizedFiles || [];
-
-//     try {
-
-//         const productId = Number(req.params.productId);
-//         const variantId = Number(req.params.variantId);
-
-//         // Validate IDs
-//         if (
-//             !Number.isInteger(productId) ||
-//             productId <= 0 ||
-//             !Number.isInteger(variantId) ||
-//             variantId <= 0
-//         ) {
-//             return res.status(400).json({
-//                 success: false,
-//                 message: "Valid product and variant IDs are required."
-//             });
-//         }
-
-//         if (!files.length) {
-//             return res.status(400).json({
-//                 success: false,
-//                 message: "Please upload at least one image."
-//             });
-//         }
-
-//         // Validate image files
-//         for (const file of files) {
-
-//             if (!file.mimeType?.startsWith("image/")) {
-//                 return res.status(400).json({
-//                     success: false,
-//                     message: "Only image files are allowed."
-//                 });
-//             }
-//         }
-
-//         connection = await db.getConnection();
-
-//         await connection.beginTransaction();
-//         transactionStarted = true;
-
-//         // Check variant belongs to product
-//         const [variantRows] = await connection.execute(
-//             `SELECT id
-//              FROM product_variant
-//              WHERE id = ? AND product_id = ?
-//              LIMIT 1`,
-//             [variantId, productId]
-//         );
-
-//         if (!variantRows.length) {
-
-//             await connection.rollback();
-//             transactionStarted = false;
-
-//             return res.status(404).json({
-//                 success: false,
-//                 message: "Product variant not found."
-//             });
-//         }
-
-//         const uploadedImages = [];
-
-//         // Insert images
-//         for (const file of files) {
-
-//             const [result] = await connection.execute(
-//                 `INSERT INTO variant_image (
-//                     image,
-//                     product_variant_id
-//                 ) VALUES (?, ?)`,
-//                 [
-//                     file.path,
-//                     variantId
-//                 ]
-//             );
-
-//             uploadedImages.push({
-//                 id: result.insertId,
-//                 image: file.path,
-//                 product_variant_id: variantId
-//             });
-//         }
-
-//         await connection.commit();
-//         transactionStarted = false;
-
-//         return res.status(201).json({
-//             success: true,
-//             message: "Variant images uploaded successfully.",
-//             data: uploadedImages
-//         });
-
-//     } catch (error) {
-
-//         if (connection && transactionStarted) {
-//             try {
-//                 await connection.rollback();
-//             } catch (rollbackError) {
-//                 console.error("Rollback error:", rollbackError);
-//             }
-//         }
-
-//         console.error("Add variant images error:", error);
-
-//         return res.status(500).json({
-//             success: false,
-//             message: "Failed to upload variant images."
-//         });
-
-//     } finally {
-
-//         if (connection) {
-//             connection.release();
-//         }
-
-//         // Database operation fail hone par uploaded files delete karo
-//         if (transactionStarted || !connection) {
-
-//             for (const file of files) {
-//                 try {
-//                     const filePath = path.resolve(
-//                         process.cwd(),
-//                         file.path
-//                     );
-
-//                     if (fs.existsSync(filePath)) {
-//                         fs.unlinkSync(filePath);
-//                     }
-
-//                 } catch (error) {
-//                     console.error("File cleanup error:", error);
-//                 }
-//             }
-//         }
-//     }
-// };
-
-
 export const addVariantImages = async (req, res) => {
 
 
