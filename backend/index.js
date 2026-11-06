@@ -28,7 +28,10 @@ import reviewRoutes from "./routes/review.routes.js";
 import userRoutesRoutes from "./routes/user.routes.js";
 import adminUsageRoutes from "./routes/adminUsage.routes.js";
 import adminDashboardRoutes from "./routes/adminDashboard.routes.js";
-// import productStockRoutes from "./routes/productStock.routes.js";
+import productStockRoutes from "./routes/productStock.routes.js";
+import homePageRoutes from "./routes/homePage.routes.js";
+import subHomePageRoutes from "./routes/subHomePage.routes.js";
+import homePageProductRoutes from "./routes/homePageProduct.routes.js";
 
 
 
@@ -136,7 +139,19 @@ app.use("/api/admin", adminUsageRoutes);
 app.use("/api/admin", adminDashboardRoutes);
 
 // product record
-// app.use("/api/admin/product-stock", productStockRoutes);
+app.use("/api/admin/product-stock", productStockRoutes);
+
+// home page 
+app.use("/api/home-page", homePageRoutes);
+
+//sub home page 
+app.use("/api/sub-home-page", subHomePageRoutes);
+
+// product home page 
+app.use("/api/home-page-product", homePageProductRoutes);
+
+// 
+
 // ========================================
 // ERROR HANDLER
 // ========================================
@@ -914,6 +929,70 @@ CREATE TABLE IF NOT EXISTS review (
                     
             )`
         )
+
+        await db.execute(
+            `CREATE TABLE IF NOT EXISTS home_page(
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            heading VARCHAR(250),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ON UPDATE CURRENT_TIMESTAMP
+            )`
+        )
+
+        await db.execute(
+            `CREATE TABLE IF NOT EXISTS sub_home_page(
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            home_page_id INT NOT NULL,
+            sub_heading VARCHAR(250),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ON UPDATE CURRENT_TIMESTAMP,
+
+            FOREIGN KEY (home_page_id)
+                REFERENCES home_page(id)
+                ON DELETE CASCADE
+            )`
+        )
+
+        await db.execute(
+            `CREATE TABLE IF NOT EXISTS home_page_product(
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            home_page_id INT NOT NULL,
+            sub_home_page_id INT NOT NULL,
+            product_id INT NOT NULL,
+            variant_id INT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ON UPDATE CURRENT_TIMESTAMP,
+
+            FOREIGN KEY (home_page_id)
+                REFERENCES home_page(id)
+                ON DELETE CASCADE,
+
+            FOREIGN KEY (sub_home_page_id)
+                REFERENCES sub_home_page(id)
+                ON DELETE CASCADE,
+            
+            FOREIGN KEY (product_id)
+                REFERENCES product(id)
+                ON DELETE CASCADE,
+            
+            FOREIGN KEY (variant_id)
+                REFERENCES product_variant(id)
+                ON DELETE CASCADE
+
+            )`
+        )
+
+
+        await addColumn(
+
+            "sub_home_page",
+            "image_url",
+            "VARCHAR(250) NOT NULL"
+        )
+
 
         const connection = await db.getConnection();
 
