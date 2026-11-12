@@ -12,6 +12,8 @@ import requiredAuth from "../middlewares/auth.js";
 import { authorization } from "../middlewares/authorization.js";
 
 import { registerApi } from "../utils/apiRoute.js";
+import uploadFiles from "../middlewares/upload.js";
+import { mapVariantImages } from "../middlewares/mapVariantImages.js";
 
 
 const reviewRoutes = express.Router();
@@ -25,7 +27,7 @@ registerApi(
     reviewRoutes,
     "post",
     "/",
-    [requiredAuth, createReview],
+    [requiredAuth, ...uploadFiles("review"), createReview],
     {
         basePath: "/api/review",
 
@@ -41,7 +43,7 @@ registerApi(
 
             content: {
 
-                "application/json": {
+                "multipart/form-data": {
 
                     schema: {
 
@@ -77,16 +79,15 @@ registerApi(
                                 example: "Excellent product quality"
                             },
 
-                            images: {
+                            files: {
                                 type: "array",
-                                maxItems: 5,
+
+                                description: "Optional files, maximum 10 files",
+
                                 items: {
-                                    type: "string"
-                                },
-                                example: [
-                                    "https://example.com/image1.jpg",
-                                    "https://example.com/image2.jpg"
-                                ]
+                                    type: "string",
+                                    format: "binary"
+                                }
                             }
 
                         }

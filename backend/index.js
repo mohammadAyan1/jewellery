@@ -56,7 +56,7 @@ app.use(cookieParser());
 
 app.use(
     cors({
-        origin: [process.env.CLIENT_URL || "http://localhost:5173", "http://localhost:3001", "https://jewelry-chi-silk.vercel.app", "https://admin-jewellery.vercel.app"],
+        origin: [process.env.CLIENT_URL || "http://localhost:5173", "http://localhost:3001", "https://jewelry-chi-silk.vercel.app", "https://admin-jewellery.vercel.app", "https://jewelerry.netlify.app"],
         credentials: true
     })
 );
@@ -151,7 +151,7 @@ app.use("/api/sub-home-page", subHomePageRoutes);
 app.use("/api/home-page-product", homePageProductRoutes);
 
 
-app.use("/api/admin-product_report", adminReportsRoutes);
+app.use("/api/admin_product_report", adminReportsRoutes);
 
 // ========================================
 // ERROR HANDLER

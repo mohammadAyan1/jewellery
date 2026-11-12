@@ -1205,7 +1205,7 @@ export const toggleUser = async (req, res) => {
         // 1. Get Target User ID
         const userId = Number(req.params.userId);
 
-        console.log(userId);
+        
 
 
         if (!Number.isInteger(userId) || userId <= 0) {

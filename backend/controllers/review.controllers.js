@@ -403,7 +403,8 @@ export const getAllReviewsForAdmin = async (req, res) => {
 export const createReview = async (req, res) => {
 
     let connection;
-
+    let transactionStarted = false;
+    let committed = false;
     try {
 
         const userId = req.user.id;
@@ -413,12 +414,10 @@ export const createReview = async (req, res) => {
             order_item_id,
             star,
             caption,
-            images = []
         } = req.body;
 
 
         // 1. Validation
-
         const orderId = Number(order_id);
         const orderItemId = Number(order_item_id);
         const rating = Number(star);
@@ -437,61 +436,22 @@ export const createReview = async (req, res) => {
 
 
         if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-
             return res.status(400).json({
                 success: false,
                 message: "Star must be between 1 and 5"
             });
-
         }
 
 
-        // Images validation
-
-        if (!Array.isArray(images)) {
-
-            return res.status(400).json({
-                success: false,
-                message: "Images must be an array"
-            });
-
-        }
-
-
-        if (images.length > 5) {
-
-            return res.status(400).json({
-                success: false,
-                message: "Maximum 5 images are allowed"
-            });
-
-        }
-
-
-        if (
-            images.some(
-                image =>
-                    typeof image !== "string" ||
-                    !image.trim() ||
-                    image.length > 500
-            )
-        ) {
-
-            return res.status(400).json({
-                success: false,
-                message: "Invalid image URL"
-            });
-
-        }
+        const files = req.organizedFiles || [];
 
 
         connection = await db.getConnection();
 
         await connection.beginTransaction();
 
+        transactionStarted = true;
 
-        // 2. Check order belongs to logged-in user
-        // and order must be delivered
 
         const [orders] = await connection.execute(
 
@@ -500,74 +460,57 @@ export const createReview = async (req, res) => {
              WHERE id = ?
              AND user_id = ?
              FOR UPDATE`,
-
             [orderId, userId]
 
         );
 
 
         if (orders.length === 0) {
-
+            transactionStarted = false;
             throw new Error("ORDER_NOT_FOUND");
-
         }
 
 
         if (orders[0].order_status !== "DELIVERED") {
-
+            transactionStarted = false;
             throw new Error("ORDER_NOT_DELIVERED");
-
         }
 
 
-        // 3. Check order item belongs to this order
-
         const [orderItems] = await connection.execute(
-
             `SELECT id, order_id
              FROM order_item
              WHERE id = ?
              AND order_id = ?
              FOR UPDATE`,
-
             [orderItemId, orderId]
 
         );
 
 
         if (orderItems.length === 0) {
-
             throw new Error("ORDER_ITEM_NOT_FOUND");
-
         }
 
 
-        // 4. Check duplicate review
-
         const [existingReview] = await connection.execute(
-
             `SELECT id
              FROM review
              WHERE user_id = ?
              AND order_item_id = ?
              LIMIT 1`,
-
             [userId, orderItemId]
-
         );
 
 
         if (existingReview.length > 0) {
-
             throw new Error("REVIEW_ALREADY_EXISTS");
 
         }
 
 
-        // 5. Insert review
 
         const [reviewResult] = await connection.execute(
-
             `INSERT INTO review (
                 user_id,
                 order_id,
@@ -576,7 +519,6 @@ export const createReview = async (req, res) => {
                 caption
             )
             VALUES (?, ?, ?, ?, ?)`,
-
             [
                 userId,
                 orderId,
@@ -590,79 +532,27 @@ export const createReview = async (req, res) => {
 
         const reviewId = reviewResult.insertId;
 
-
-        // 6. Insert multiple review images
-
-        if (images.length > 0) {
-
-            const imageValues = images.map(() => "(?, ?)").join(", ");
-
-            const imageParams = [];
-
-            for (const image of images) {
-
-                imageParams.push(reviewId, image.trim());
-
-            }
-
-
+        for (const image of files) {
             await connection.execute(
-
                 `INSERT INTO review_images (
-                    review_id,
-                    image_url
-                )
-                VALUES ${imageValues}`,
-
-                imageParams
-
+                        image_url,
+                        review_id
+                    ) VALUES (?, ?)`,
+                [
+                    image.path,
+                    reviewId
+                ]
             );
-
         }
 
-
-        // 7. Fetch created review
-
-        const [createdReview] = await connection.execute(
-
-            `SELECT *
-             FROM review
-             WHERE id = ?`,
-
-            [reviewId]
-
-        );
-
-
-        const [createdImages] = await connection.execute(
-
-            `SELECT id, review_id, image_url, created_at
-             FROM review_images
-             WHERE review_id = ?
-             ORDER BY id ASC`,
-
-            [reviewId]
-
-        );
-
-
         await connection.commit();
+        transactionStarted = false;
+        committed = true;
 
 
         return res.status(201).json({
-
             success: true,
-
             message: "Review created successfully",
-
-            data: {
-
-                ...createdReview[0],
-
-                images: createdImages
-
-            }
-
         });
 
 
@@ -716,13 +606,9 @@ export const createReview = async (req, res) => {
         console.error("Create Review Error:", error);
 
         return res.status(500).json({
-
             success: false,
-
             message: "Failed to create review",
-
             error: error.message
-
         });
 
     } finally {
@@ -1138,7 +1024,7 @@ export const toogleReviews = async (req, res) => {
     try {
 
         const { reviewId } = req.params
-        console.log(reviewId);
+
 
 
 
@@ -1172,7 +1058,7 @@ export const toogleReviews = async (req, res) => {
 
 
         const [toogleStatus] = await db.execute(`UPDATE review SET status=? WHERE id =?`, [flag, reviewId])
-        console.log(toogleStatus);
+
 
         if (toogleStatus.affectedRows !== 1) {
             throw new Error("review status update failed.");
