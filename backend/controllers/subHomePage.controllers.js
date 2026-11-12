@@ -9,6 +9,7 @@ export const createSubHomePage = async (req, res) => {
         const {
             home_page_id,
             sub_heading,
+            description,
         } = req.body;
 
         let uploadedImagePath = null;
@@ -87,15 +88,17 @@ export const createSubHomePage = async (req, res) => {
             (
                 home_page_id,
                 sub_heading,
-                image_url
+                image_url,
+                description
             )
 
-            VALUES (?, ?, ?)
+            VALUES (?, ?, ?, ?)
             `,
             [
                 home_page_id,
                 sub_heading.trim(),
-                imageUrl
+                imageUrl,
+                description || null
             ]
         );
 
@@ -108,7 +111,8 @@ export const createSubHomePage = async (req, res) => {
                 id: result.insertId,
                 home_page_id,
                 sub_heading: sub_heading.trim(),
-                imageUrl: imageUrl
+                imageUrl: imageUrl,
+                description: description
             }
         });
 
@@ -150,6 +154,7 @@ export const getAllSubHomePages = async (req, res) => {
                 shp.image_url,
                 shp.created_at,
                 shp.updated_at,
+                shp.description,
 
                 hp.heading AS home_page_heading
 
@@ -224,6 +229,7 @@ export const getSubHomePageById = async (req, res) => {
                 shp.image_url,
                 shp.created_at,
                 shp.updated_at,
+                shp.description
 
                 hp.heading AS home_page_heading
 
@@ -274,7 +280,8 @@ export const updateSubHomePage = async (req, res) => {
         const {
             home_page_id,
             sub_heading,
-            image_url
+            image_url,
+            description
         } = req.body;
 
 
@@ -331,7 +338,8 @@ export const updateSubHomePage = async (req, res) => {
             SET
                 home_page_id = ?,
                 sub_heading = ?,
-                image_url = ?
+                image_url = ?,
+                description= ?
 
             WHERE id = ?
             `,
@@ -339,6 +347,7 @@ export const updateSubHomePage = async (req, res) => {
                 home_page_id,
                 sub_heading.trim(),
                 image_url.trim(),
+                description,
                 id
             ]
         );

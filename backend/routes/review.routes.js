@@ -3,7 +3,8 @@ import express from "express";
 import {
     createReview,
     getMyReviews,
-    getAllReviewsForAdmin
+    getAllReviewsForAdmin,
+    toogleReviews
 } from "../controllers/review.controllers.js";
 
 import requiredAuth from "../middlewares/auth.js";
@@ -171,7 +172,7 @@ registerApi(
 registerApi(
     reviewRoutes,
     "get",
-    "/admin/all",
+    "/admin/all/:status",
     [
         requiredAuth,
         authorization,
@@ -185,6 +186,20 @@ registerApi(
         description: "Admin can fetch all product reviews.",
 
         tags: ["Review"],
+
+
+        parameters: [
+            {
+                name: "status",
+                in: "path",
+                required: true,
+                description: "Admin send karega status TRUE YA FHIR FALSE",
+                schema: {
+                    type: "string"
+                },
+                example: "FALSE"
+            }
+        ],
 
         responses: {
 
@@ -204,6 +219,67 @@ registerApi(
 
     }
 );
+
+
+
+
+// ==========================================
+// TOOGLE STATUS REVIEWS FOR ADMIN
+// ==========================================
+
+registerApi(
+    reviewRoutes,
+    "get",
+    "/admin/toogle/:reviewId",
+    [
+        requiredAuth,
+        authorization,
+        toogleReviews
+    ],
+    {
+        basePath: "/api/review",
+
+        summary: "toogle Status Reviews For Admin",
+
+        description: "Admin can toogle status product reviews.",
+
+        tags: ["Review"],
+
+
+        parameters: [
+            {
+                name: "reviewId",
+                in: "path",
+                required: true,
+                description: "Admin send karega reviewId",
+                schema: {
+                    type: "string"
+                },
+                example: "1"
+            }
+        ],
+
+
+        responses: {
+
+            "200": {
+                description: "reviews toogle successfully"
+            },
+
+            "401": {
+                description: "Unauthorized"
+            },
+
+            "403": {
+                description: "Forbidden"
+            }
+
+        }
+
+    }
+);
+
+
 
 
 export default reviewRoutes;

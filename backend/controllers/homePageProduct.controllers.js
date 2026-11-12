@@ -323,15 +323,38 @@ export const deleteHomePageProduct = async (req, res) => {
 
 
 
+
+// JSON PARSER
+const parseJson = (value, fallback) => {
+    if (value === null || value === undefined) {
+        return fallback;
+    }
+
+    if (typeof value === "object") {
+        return value;
+    }
+
+    try {
+        return JSON.parse(value);
+    } catch {
+        return fallback;
+    }
+};
+
+
 // GET ALL HOME PAGE PRODUCTS - PUBLIC
 export const getAllHomePageProducts = async (req, res) => {
     try {
+
         const { home_page_id, sub_home_page_id } = req.query;
 
         const params = [];
         const conditions = [];
 
+
+        // HOME PAGE FILTER
         if (home_page_id !== undefined) {
+
             if (
                 !Number.isSafeInteger(Number(home_page_id)) ||
                 Number(home_page_id) <= 0
@@ -343,10 +366,13 @@ export const getAllHomePageProducts = async (req, res) => {
             }
 
             conditions.push("hpp.home_page_id = ?");
-            params.push(home_page_id);
+            params.push(Number(home_page_id));
         }
 
+
+        // SUB HOME PAGE FILTER
         if (sub_home_page_id !== undefined) {
+
             if (
                 !Number.isSafeInteger(Number(sub_home_page_id)) ||
                 Number(sub_home_page_id) <= 0
@@ -358,43 +384,54 @@ export const getAllHomePageProducts = async (req, res) => {
             }
 
             conditions.push("hpp.sub_home_page_id = ?");
-            params.push(sub_home_page_id);
+            params.push(Number(sub_home_page_id));
         }
 
-        let query = `
-            SELECT
-                hpp.id AS home_page_product_id,
-                hpp.created_at,
-                hpp.updated_at,
 
+        // SQL QUERY
+        const query = `
+            SELECT
+
+                -- HOME PAGE
                 hp.id AS home_page_id,
                 hp.heading,
 
+                -- SUB HOME PAGE
                 shp.id AS sub_home_page_id,
                 shp.sub_heading,
                 shp.image_url AS sub_home_page_image,
 
+                -- HOME PAGE PRODUCT
+                hpp.id AS home_page_product_id,
+                hpp.created_at AS product_added_at,
+
+                -- PRODUCT
                 p.id AS product_id,
                 p.product_name,
 
+                -- CATEGORY
                 c.id AS category_id,
                 c.category_name,
 
+                -- SUB CATEGORY
                 sc.id AS sub_category_id,
                 sc.sub_category_name,
 
+                -- VARIANT
                 pv.id AS variant_id,
                 pv.description AS variant_description,
                 pv.SKU,
                 pv.attributes,
                 pv.stock AS variant_stock,
 
+                -- VARIANT IMAGES
                 (
                     SELECT JSON_ARRAYAGG(vi.image)
                     FROM variant_image AS vi
                     WHERE vi.product_variant_id = pv.id
                 ) AS variant_images,
 
+                -- VARIANT PRICES
                 (
                     SELECT JSON_ARRAYAGG(
                         JSON_OBJECT(
@@ -407,7 +444,9 @@ export const getAllHomePageProducts = async (req, res) => {
                     )
                     FROM variant_price AS vp
                     WHERE vp.product_variant_id = pv.id
-                ) AS variant_prices
+                ) AS variant_prices,
+
+                hpp.updated_at AS product_updated_at
 
             FROM home_page_product AS hpp
 
@@ -433,80 +472,169 @@ export const getAllHomePageProducts = async (req, res) => {
 
             ${conditions.length ? `WHERE ${conditions.join(" AND ")}` : ""}
 
-            ORDER BY hpp.created_at DESC, hpp.id DESC
+            ORDER BY
+                hp.id DESC,
+                shp.id DESC,
+                hpp.created_at DESC
         `;
+
 
         const [result] = await db.execute(query, params);
 
-        const products = result.map((row) => ({
-            id: row.home_page_product_id,
 
-            home_page: {
-                id: row.home_page_id,
-                heading: row.heading
-            },
+        // GROUP HOME PAGE AND SUB HOME PAGE
+        const homePageMap = new Map();
 
-            sub_home_page: {
-                id: row.sub_home_page_id,
-                sub_heading: row.sub_heading,
-                image_url: row.sub_home_page_image
-            },
 
-            product: {
-                id: row.product_id,
+        for (const row of result) {
+
+            // CHECK HOME PAGE
+            if (!homePageMap.has(row.home_page_id)) {
+
+                homePageMap.set(row.home_page_id, {
+
+                    home_page_id: row.home_page_id,
+
+                    heading: row.heading,
+
+                    sub_home_pages: [],
+
+                    subHomePageMap: new Map()
+
+                });
+
+            }
+
+
+            const homePage = homePageMap.get(row.home_page_id);
+
+
+            // CHECK SUB HOME PAGE
+            if (!homePage.subHomePageMap.has(row.sub_home_page_id)) {
+
+                const subHomePage = {
+
+                    sub_home_page_id: row.sub_home_page_id,
+
+                    sub_heading: row.sub_heading,
+
+                    image_url: row.sub_home_page_image,
+
+                    total_products: 0,
+
+                    products: []
+
+                };
+
+
+                homePage.sub_home_pages.push(subHomePage);
+
+                homePage.subHomePageMap.set(
+                    row.sub_home_page_id,
+                    subHomePage
+                );
+
+            }
+
+
+            const subHomePage = homePage.subHomePageMap.get(
+                row.sub_home_page_id
+            );
+
+
+            // ADD PRODUCT
+            subHomePage.products.push({
+
+                home_page_product_id: row.home_page_product_id,
+
+                product_id: row.product_id,
+
                 product_name: row.product_name,
 
                 category: {
+
                     id: row.category_id,
+
                     category_name: row.category_name
+
                 },
 
                 sub_category: {
+
                     id: row.sub_category_id,
+
                     sub_category_name: row.sub_category_name
-                }
-            },
 
-            variant: {
-                id: row.variant_id,
-                description: row.variant_description,
-                SKU: row.SKU,
-                attributes: parseJson(row.attributes, {}),
-                stock: row.variant_stock,
-                images: parseJson(row.variant_images, []),
-                prices: parseJson(row.variant_prices, [])
-            },
+                },
 
-            created_at: row.created_at,
-            updated_at: row.updated_at
-        }));
+                variant: {
+
+                    id: row.variant_id,
+
+                    description: row.variant_description,
+
+                    SKU: row.SKU,
+
+                    attributes: parseJson(row.attributes, {}),
+
+                    stock: row.variant_stock,
+
+                    images: parseJson(row.variant_images, []),
+
+                    prices: parseJson(row.variant_prices, [])
+
+                },
+
+                created_at: row.product_added_at,
+
+                updated_at: row.product_updated_at
+
+            });
+
+
+            subHomePage.total_products++;
+
+        }
+
+
+        // CONVERT MAP INTO ARRAY
+        const products = Array.from(homePageMap.values()).map(
+            (homePage) => {
+
+                const { subHomePageMap, ...formattedHomePage } = homePage;
+
+                return formattedHomePage;
+
+            }
+        );
+
 
         return res.status(200).json({
+
             success: true,
+
             message: "Home page products fetched successfully",
+
             total: products.length,
+
             data: products
+
         });
 
+
     } catch (error) {
+
         console.error("Get All Home Page Products Error:", error);
 
         return res.status(500).json({
+
             success: false,
-            message: "Internal server error"
+
+            message: "Internal server error",
+
+            error: error.message
+
         });
-    }
-};
 
-// Handle JSON values returned by mysql2
-const parseJson = (value, fallback) => {
-    if (value === null || value === undefined) return fallback;
-
-    if (typeof value === "object") return value;
-
-    try {
-        return JSON.parse(value);
-    } catch {
-        return fallback;
     }
 };

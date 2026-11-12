@@ -11,6 +11,9 @@ export const getAllReviewsForAdmin = async (req, res) => {
 
         // 1. Fetch all reviews with user, order, product and variant details
 
+
+        const { status } = req.params
+
         const [reviews] = await db.execute(
 
             `SELECT
@@ -97,6 +100,8 @@ export const getAllReviewsForAdmin = async (req, res) => {
             LEFT JOIN variant_price AS vp
                 ON vp.id = oi.product_variant_price_id
                 AND vp.product_variant_id = oi.product_variant_id
+
+            WHERE r.status = ${status}
 
             ORDER BY r.created_at DESC, r.id DESC`
 
@@ -753,7 +758,7 @@ export const getMyReviews = async (req, res) => {
                 r.id AS review_id,
                 r.star,
                 r.caption,
-                r.create_at AS review_created_at,
+                r.created_at AS review_created_at,
                 r.updated_at AS review_updated_at,
 
                 -- ORDER DETAILS
@@ -815,9 +820,9 @@ export const getMyReviews = async (req, res) => {
                 ON vp.id = oi.product_variant_price_id
                 AND vp.product_variant_id = oi.product_variant_id
 
-            WHERE r.user_id = ?
+            WHERE r.user_id = ? AND r.status = TRUE
 
-            ORDER BY r.create_at DESC, r.id DESC`,
+            ORDER BY r.created_at DESC, r.id DESC`,
 
             [userId]
 
@@ -1112,6 +1117,83 @@ export const getMyReviews = async (req, res) => {
             success: false,
 
             message: "Failed to fetch your reviews",
+
+            error: error.message
+
+        });
+
+    }
+
+};
+
+
+
+
+// ==========================================
+// TOOGLE REVIEWS
+// ==========================================
+
+export const toogleReviews = async (req, res) => {
+
+    try {
+
+        const { reviewId } = req.params
+        console.log(reviewId);
+
+
+
+        // 1. Fetch user reviews with product and order details
+
+        const [reviews] = await db.execute(
+            `SELECT status
+            FROM review 
+            WHERE id = ?`,
+            [reviewId]
+        );
+
+
+        if (reviews.length === 0) {
+            return res.status(200).json({
+                success: true,
+                message: "Not Found Any Review",
+            });
+
+        }
+
+
+        let flag
+
+        if (reviews[0].status == 1) {
+            flag = 0
+        } else {
+            flag = 1
+        }
+
+
+
+        const [toogleStatus] = await db.execute(`UPDATE review SET status=? WHERE id =?`, [flag, reviewId])
+        console.log(toogleStatus);
+
+        if (toogleStatus.affectedRows !== 1) {
+            throw new Error("review status update failed.");
+        }
+
+
+        return res.status(200).json({
+            success: true,
+            message: "Your reviews toogle successfully",
+        });
+
+
+    } catch (error) {
+
+        console.error("toogle Reviews Error:", error);
+
+        return res.status(500).json({
+
+            success: false,
+
+            message: "Failed to toogle your reviews",
 
             error: error.message
 

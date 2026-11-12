@@ -22,7 +22,7 @@ import couponRoutes from "./routes/coupons.routes.js";
 import rewardRoutes from "./routes/rewards.routes.js";
 import { addColumn, modifyColumn } from "./utils/manageColumns.js";
 import paymentRoutes from "./routes/payment.routes.js";
-import requiredAuth from "./middlewares/auth.js";
+// import requiredAuth from "./middlewares/auth.js";
 import addressRoutes from "./routes/address.routes.js";
 import reviewRoutes from "./routes/review.routes.js";
 import userRoutesRoutes from "./routes/user.routes.js";
@@ -32,7 +32,7 @@ import productStockRoutes from "./routes/productStock.routes.js";
 import homePageRoutes from "./routes/homePage.routes.js";
 import subHomePageRoutes from "./routes/subHomePage.routes.js";
 import homePageProductRoutes from "./routes/homePageProduct.routes.js";
-
+import adminReportsRoutes from "./routes/Adminreports.routes.js";
 
 
 const app = express();
@@ -150,7 +150,8 @@ app.use("/api/sub-home-page", subHomePageRoutes);
 // product home page 
 app.use("/api/home-page-product", homePageProductRoutes);
 
-// 
+
+app.use("/api/admin-product_report", adminReportsRoutes);
 
 // ========================================
 // ERROR HANDLER
@@ -768,7 +769,7 @@ async function startServer() {
             "rewards",
             "max_discount",
             "DECIMAL(10,2) NULL DEFAULT NULL"
-        )
+        );
 
         // Order status
         await db.query(`
@@ -837,7 +838,7 @@ async function startServer() {
             'CANCELLED',
             'RETURN'
         ) NOT NULL DEFAULT 'PENDING'`
-        )
+        );
 
 
         // review table
@@ -873,7 +874,7 @@ CREATE TABLE IF NOT EXISTS review (
     UNIQUE KEY unique_user_order_item (user_id, order_item_id)
 )            
             `
-        )
+        );
 
         // review images
         await db.execute(
@@ -896,7 +897,7 @@ CREATE TABLE IF NOT EXISTS review (
 )
             
             `
-        )
+        );
 
         // product record
         await db.execute(
@@ -928,7 +929,7 @@ CREATE TABLE IF NOT EXISTS review (
 
                     
             )`
-        )
+        );
 
         await db.execute(
             `CREATE TABLE IF NOT EXISTS home_page(
@@ -938,7 +939,7 @@ CREATE TABLE IF NOT EXISTS review (
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 ON UPDATE CURRENT_TIMESTAMP
             )`
-        )
+        );
 
         await db.execute(
             `CREATE TABLE IF NOT EXISTS sub_home_page(
@@ -953,7 +954,7 @@ CREATE TABLE IF NOT EXISTS review (
                 REFERENCES home_page(id)
                 ON DELETE CASCADE
             )`
-        )
+        );
 
         await db.execute(
             `CREATE TABLE IF NOT EXISTS home_page_product(
@@ -983,7 +984,7 @@ CREATE TABLE IF NOT EXISTS review (
                 ON DELETE CASCADE
 
             )`
-        )
+        );
 
 
         await addColumn(
@@ -991,8 +992,22 @@ CREATE TABLE IF NOT EXISTS review (
             "sub_home_page",
             "image_url",
             "VARCHAR(250) NOT NULL"
-        )
+        );
 
+
+
+        await addColumn(
+            "sub_home_page",
+            "description",
+            "TEXT"
+        );
+
+
+        await addColumn(
+            "review",
+            "status",
+            "BOOLEAN NOT NULL DEFAULT TRUE"
+        );
 
         const connection = await db.getConnection();
 

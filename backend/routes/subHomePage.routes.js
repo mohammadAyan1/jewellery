@@ -19,6 +19,7 @@ import requiredAuth from "../middlewares/auth.js";
 import { authorization } from "../middlewares/authorization.js";
 
 import { registerApi } from "../utils/apiRoute.js";
+import { type } from "os";
 
 
 const subHomePageRoutes = express.Router();
@@ -56,12 +57,19 @@ registerApi(
                                 description: "sub home page name"
                             },
 
+                            description: {
+                                type: "String",
+                                example: "This is the description",
+                                description: "sub home page name"
+                            },
+
                             home_page_id: {
                                 type: "number",
                                 example: 1,
                                 description: "Enter home page id "
 
                             },
+
                             files: {
                                 type: "array",
 
