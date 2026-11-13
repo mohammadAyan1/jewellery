@@ -230,7 +230,7 @@ registerApi(
 
 registerApi(
     reviewRoutes,
-    "get",
+    "put",
     "/admin/toogle/:reviewId",
     [
         requiredAuth,
