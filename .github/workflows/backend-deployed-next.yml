@@ -1,0 +1,41 @@
+name: Deploy backend next
+
+on:
+  push:
+    branches:
+      - main
+
+    paths:
+      - "backend/**"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Deploy Backend via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER_NEXT }}
+          username: ${{ secrets.FTP_USERNAME_NEXT }}
+          password: ${{ secrets.FTP_PASSWORD_NEXT }}
+          port: ${{ secrets.FTP_PORT_NEXT }}
+
+          local-dir: ./backend/
+          server-dir: /
+
+          dangerous-clean-slate: false
+
+          exclude: |
+            **/.git*
+            **/.github/**
+            **/node_modules/**
+            **/.env
+            **/*.zip
+            **/uploads/**
+            **/.vscode/**
+            **/.idea/**
+            **/README.md
