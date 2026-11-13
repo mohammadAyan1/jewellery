@@ -346,8 +346,6 @@ export const createProduct = async (req, res) => {
         }
     }
 };
-
-
 // ========================================
 // GET PRODUCTS (helpers)
 // ========================================
@@ -489,7 +487,6 @@ async function attachVariantDetails(req, products, country) {
 // ========================================
 // GET ALL PRODUCTS
 // ========================================
-
 export const getProducts = async (req, res) => {
     try {
         const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
@@ -604,7 +601,6 @@ export const getProducts = async (req, res) => {
 // ========================================
 // GET SINGLE PRODUCT
 // ========================================
-
 export const getProductById = async (req, res) => {
     try {
         const productId = Number(req.params.id);
@@ -1773,5 +1769,309 @@ export const deleteProductVariant = async (req, res) => {
         if (connection) {
             connection.release();
         }
+    }
+};
+
+
+
+// ========================================
+// GET SINGLE PRODUCT DETAILS
+// WITH VARIANTS, IMAGES, PRICES, REWARDS & COUPONS
+// ========================================
+export const getProductDetails = async (req, res) => {
+    try {
+        const productId = Number(req.params.productId);
+        const country = req.query.country?.trim() || null;
+
+        // 1. Validate product ID
+        if (!Number.isInteger(productId) || productId <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid product ID is required."
+            });
+        }
+
+        // 2. Get product details
+        const [productRows] = await db.query(
+            `
+            SELECT
+                p.id,
+                p.product_name,
+                p.category_id,
+                c.category_name,
+                p.sub_category_id,
+                sc.sub_category_name,
+                p.created_at,
+                p.updated_at
+            FROM product p
+            INNER JOIN category c
+                ON c.id = p.category_id
+            INNER JOIN sub_category sc
+                ON sc.id = p.sub_category_id
+            WHERE p.id = ?
+            LIMIT 1
+            `,
+            [productId]
+        );
+
+        if (productRows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Product not found."
+            });
+        }
+
+        // 3. Attach variants, images and prices
+        const products = await attachVariantDetails(
+            req,
+            productRows,
+            country
+        );
+
+        const product = products[0];
+
+        const userId = req.user?.id || null;
+
+        // Default arrays
+        product.rewards = [];
+        product.coupons = [];
+
+        // ========================================
+        // 4. PRODUCT LEVEL REWARDS
+        // ========================================
+
+        if (userId) {
+            const [rewards] = await db.query(
+                `
+                SELECT DISTINCT
+                    r.id,
+                    r.rewards_code,
+                    r.discount_type,
+                    r.discount_value,
+                    r.max_discount,
+                    r.apply_type
+                FROM rewards r
+                WHERE
+                    r.user_id = ?
+                    AND r.is_used = FALSE
+                    AND (
+                        r.apply_type = 'ALL'
+
+                        OR (
+                            r.apply_type = 'PRODUCT'
+                            AND EXISTS (
+                                SELECT 1
+                                FROM reward_products rp
+                                WHERE rp.reward_id = r.id
+                                AND rp.product_id = ?
+                            )
+                        )
+
+                        OR (
+                            r.apply_type = 'CATEGORY'
+                            AND EXISTS (
+                                SELECT 1
+                                FROM reward_categories rc
+                                WHERE rc.reward_id = r.id
+                                AND rc.category_id = ?
+                            )
+                        )
+
+                        OR (
+                            r.apply_type = 'SUBCATEGORY'
+                            AND EXISTS (
+                                SELECT 1
+                                FROM reward_subcategories rs
+                                WHERE rs.reward_id = r.id
+                                AND rs.subcategory_id = ?
+                            )
+                        )
+                    )
+                `,
+                [
+                    userId,
+                    product.id,
+                    product.category_id,
+                    product.sub_category_id
+                ]
+            );
+
+            product.rewards = rewards.map(reward => ({
+                ...reward,
+                discount_value: Number(reward.discount_value),
+                max_discount: reward.max_discount === null
+                    ? null
+                    : Number(reward.max_discount)
+            }));
+        }
+
+        // ========================================
+        // 5. PRODUCT LEVEL COUPONS
+        // ========================================
+
+        const [coupons] = await db.query(
+            `
+            SELECT DISTINCT
+                c.id,
+                c.coupon_code,
+                c.discount_type,
+                c.discount_value,
+                c.max_discount,
+                c.apply_type,
+                c.expiry_date
+            FROM coupons c
+            WHERE
+                (
+                    c.expiry_date IS NULL
+                    OR c.expiry_date >= NOW()
+                )
+                AND (
+                    c.apply_type = 'ALL'
+
+                    OR (
+                        c.apply_type = 'PRODUCT'
+                        AND EXISTS (
+                            SELECT 1
+                            FROM coupon_products cp
+                            WHERE cp.coupon_id = c.id
+                            AND cp.product_id = ?
+                        )
+                    )
+
+                    OR (
+                        c.apply_type = 'CATEGORY'
+                        AND EXISTS (
+                            SELECT 1
+                            FROM coupon_categories cc
+                            WHERE cc.coupon_id = c.id
+                            AND cc.category_id = ?
+                        )
+                    )
+
+                    OR (
+                        c.apply_type = 'SUBCATEGORY'
+                        AND EXISTS (
+                            SELECT 1
+                            FROM coupon_subcategories cs
+                            WHERE cs.coupon_id = c.id
+                            AND cs.subcategory_id = ?
+                        )
+                    )
+                )
+            `,
+            [
+                product.id,
+                product.category_id,
+                product.sub_category_id
+            ]
+        );
+
+        product.coupons = coupons.map(coupon => ({
+            ...coupon,
+            discount_value: Number(coupon.discount_value),
+            max_discount: coupon.max_discount === null
+                ? null
+                : Number(coupon.max_discount)
+        }));
+
+        // ========================================
+        // 6. VARIANT LEVEL REWARDS & COUPONS
+        // ========================================
+
+        for (const variant of product.variants) {
+
+            variant.rewards = [];
+            variant.coupons = [];
+
+            // ------------------------------------
+            // VARIANT REWARDS
+            // ------------------------------------
+
+            if (userId) {
+                const [variantRewards] = await db.query(
+                    `
+                    SELECT DISTINCT
+                        r.id,
+                        r.rewards_code,
+                        r.discount_type,
+                        r.discount_value,
+                        r.max_discount,
+                        r.apply_type
+                    FROM rewards r
+                    INNER JOIN reward_variants rv
+                        ON rv.reward_id = r.id
+                    WHERE
+                        r.user_id = ?
+                        AND r.is_used = FALSE
+                        AND r.apply_type = 'VARIANT'
+                        AND rv.variant_id = ?
+                    `,
+                    [userId, variant.id]
+                );
+
+                variant.rewards = variantRewards.map(reward => ({
+                    ...reward,
+                    discount_value: Number(reward.discount_value),
+                    max_discount: reward.max_discount === null
+                        ? null
+                        : Number(reward.max_discount)
+                }));
+            }
+
+            // ------------------------------------
+            // VARIANT COUPONS
+            // ------------------------------------
+
+            const [variantCoupons] = await db.query(
+                `
+                SELECT DISTINCT
+                    c.id,
+                    c.coupon_code,
+                    c.discount_type,
+                    c.discount_value,
+                    c.max_discount,
+                    c.apply_type,
+                    c.expiry_date
+                FROM coupons c
+                INNER JOIN coupon_variants cv
+                    ON cv.coupon_id = c.id
+                WHERE
+                    c.apply_type = 'VARIANT'
+                    AND cv.variant_id = ?
+                    AND (
+                        c.expiry_date IS NULL
+                        OR c.expiry_date >= NOW()
+                    )
+                `,
+                [variant.id]
+            );
+
+            variant.coupons = variantCoupons.map(coupon => ({
+                ...coupon,
+                discount_value: Number(coupon.discount_value),
+                max_discount: coupon.max_discount === null
+                    ? null
+                    : Number(coupon.max_discount)
+            }));
+        }
+
+        // ========================================
+        // 7. SUCCESS RESPONSE
+        // ========================================
+
+        return res.status(200).json({
+            success: true,
+            message: "Product details fetched successfully.",
+            data: product
+        });
+
+    } catch (error) {
+        console.error("Get product details error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to fetch product details.",
+            error: error.message
+        });
     }
 };

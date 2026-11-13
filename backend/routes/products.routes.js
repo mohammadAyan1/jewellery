@@ -6,7 +6,8 @@ import uploadFiles from "../middlewares/upload.js";
 import { mapVariantImages } from "../middlewares/mapVariantImages.js";
 
 import { registerApi } from "../utils/apiRoute.js";
-import { addVariantImages, createProduct, deleteProduct, deleteProductVariant, deleteVariantImage, getProducts, updateProduct } from "../controllers/products.controllers.js";
+import { addVariantImages, createProduct, deleteProduct, deleteProductVariant, deleteVariantImage, getProductDetails, getProducts, updateProduct } from "../controllers/products.controllers.js";
+import optinalAuth from "../middlewares/optionalAuth.js";
 
 const productRoutes = express.Router();
 
@@ -843,5 +844,69 @@ registerApi(
         }
     }
 );
+
+
+
+
+// get single product details with coupon and reward
+registerApi(
+    productRoutes,
+    "get",
+    "/:productId/details",
+    [
+        optinalAuth,
+        getProductDetails
+    ],
+    {
+        basePath: "/api/products",
+
+        summary: "Get Single Product Details With Rewards And Coupons",
+
+        description:
+            "Fetch complete product details including variants, images, country-wise prices, applicable rewards for logged-in users and applicable coupons.",
+
+        tags: ["Products"],
+
+        parameters: [
+            {
+                name: "productId",
+                in: "path",
+                required: true,
+                description: "Product ID",
+                schema: {
+                    type: "integer"
+                },
+                example: 10
+            },
+            {
+                name: "country",
+                in: "query",
+                required: false,
+                description: "Filter variant prices by country",
+                schema: {
+                    type: "string"
+                },
+                example: "India"
+            }
+        ],
+
+        responses: {
+            "200": {
+                description: "Product details fetched successfully."
+            },
+            "400": {
+                description: "Invalid product ID."
+            },
+            "404": {
+                description: "Product not found."
+            },
+            "500": {
+                description: "Internal server error."
+            }
+        }
+    }
+);
+
+
 
 export default productRoutes;
