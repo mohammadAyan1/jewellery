@@ -127,7 +127,6 @@ app.use("/api/payment", paymentRoutes)
 app.use("/api/address", addressRoutes);
 
 // review
-// review
 app.use("/api/review", reviewRoutes);
 
 // auth me
