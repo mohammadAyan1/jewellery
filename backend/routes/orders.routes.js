@@ -1,6 +1,6 @@
 import express from "express";
 import requiredAuth from "../middlewares/auth.js";
-import { createOrder, createOrderSingle, getAllOrderByUser, getAllOrderForAdmin, updateOrderStatus } from "../controllers/orders.controllers.js";
+import { Accept_Reject_ReturnOrderRequest, createOrder, createOrderSingle, getAllOrderByUser, getAllOrderForAdmin, returnOrderRequest, updateOrderStatus } from "../controllers/orders.controllers.js";
 import { registerApi } from "../utils/apiRoute.js";
 import { authorization } from "../middlewares/authorization.js";
 
@@ -175,7 +175,7 @@ registerApi(
     [requiredAuth, getAllOrderByUser],
     {
         basePath: "/api/order",
-        summary: "Fetch All user By user",
+        summary: "User Fetch All user By user",
         tags: ["order"],
     }
 
@@ -198,7 +198,6 @@ registerApi(
 )
 
 
-// update order status
 
 
 // UPDATE ORDER STATUS (ADMIN)
@@ -215,7 +214,7 @@ registerApi(
     {
         basePath: "/api/order",
 
-        summary: "Update Order Status",
+        summary: "Admin Update Order Status",
 
         description: "Admin can update order status and maintain order status history.",
 
@@ -287,6 +286,169 @@ registerApi(
     }
 );
 
+// RETURN ORDER REQUEST
+registerApi(
+    orderRoutes,
+    "put",
+    "/:orderId/return_request",
+    [
+        requiredAuth,
+        returnOrderRequest
+    ],
+    {
+
+        basePath: "/api/order",
+
+        summary: "User return Order",
+
+        description: "User can send the request for the returning order.",
+
+        tags: ["order"],
+
+        parameters: [
+            {
+                name: "orderId",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                },
+                example: 1
+            }
+        ],
+
+        requestBody: {
+            required: true,
+            content: {
+                "application/json": {
+                    schema: {
+                        type: "object",
+                        required: ["order_status", "remark"],
+                        properties: {
+                            order_status: {
+                                type: "string",
+                                enum: [
+                                    "RETURN_REQUEST"
+                                ],
+                                example: "RETURN_REQUEST"
+                            },
+                            remark: {
+                                type: "string",
+                                example: "Wrong product shipped"
+                            }
+                        }
+                    },
+
+
+                }
+            }
+        },
+
+        responses: {
+            "200": {
+                description: "Order return Request send successfully"
+            },
+            "400": {
+                description: "Invalid order status"
+            },
+            "401": {
+                description: "Unauthorized"
+            },
+            "403": {
+                description: "Forbidden"
+            },
+            "404": {
+                description: "Order not found"
+            },
+            "500": {
+                description: "Internal server error"
+            }
+        }
+    }
+)
+
+// RETURN ORDER ACCEPTED REJECTED
+registerApi(
+    orderRoutes,
+    "put",
+    "/:orderId/return_reject_accept",
+    [
+        requiredAuth,
+        authorization,
+        Accept_Reject_ReturnOrderRequest
+    ],
+    {
+
+        basePath: "/api/order",
+
+        summary: "Admin Return Accept Reject Order",
+
+        description: "admin can Accept or Reject the returning order.",
+
+        tags: ["order"],
+
+        parameters: [
+            {
+                name: "orderId",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                },
+                example: 1
+            }
+        ],
+
+        requestBody: {
+            required: true,
+            content: {
+                "application/json": {
+                    schema: {
+                        type: "object",
+                        required: ["order_status"],
+                        properties: {
+                            order_status: {
+                                type: "string",
+                                enum: [
+                                    "RETURN_ACCEPT",
+                                    "RETURN_REJECT"
+                                ],
+                                example: "RETURN_ACCEPT"
+                            },
+                            remark: {
+                                type: "string",
+                                example: ""
+                            }
+                        }
+                    },
+
+
+                }
+            }
+        },
+
+        responses: {
+            "200": {
+                description: "Order accept or reject successfully"
+            },
+            "400": {
+                description: "Invalid order status"
+            },
+            "401": {
+                description: "Unauthorized"
+            },
+            "403": {
+                description: "Forbidden"
+            },
+            "404": {
+                description: "Order not found"
+            },
+            "500": {
+                description: "Internal server error"
+            }
+        }
+    }
+)
 
 
 

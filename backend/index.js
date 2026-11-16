@@ -772,6 +772,59 @@ async function startServer() {
             "DECIMAL(10,2) NULL DEFAULT NULL"
         );
 
+
+        await modifyColumn(
+            "orders", //table
+            "order_status",//column
+            `ENUM(
+            'PENDING',
+            'CONFIRMED',
+            'PROCESSING',
+            'SHIPPED',
+            'DELIVERED',
+            'CANCELLED',
+            'RETURN',
+            'RETURN_REQUEST',
+            'RETURN_ACCEPT',
+            'RETURN_REJECT'
+        ) NOT NULL DEFAULT 'PENDING'` // enum value
+        );
+
+        await modifyColumn(
+            "order_status", //table
+            "order_status",//column
+            `ENUM(
+            'PENDING',
+            'CONFIRMED',
+            'PROCESSING',
+            'SHIPPED',
+            'DELIVERED',
+            'CANCELLED',
+            'RETURN',
+            'RETURN_REQUEST',
+            'RETURN_ACCEPT',
+            'RETURN_REJECT'
+        ) NOT NULL` // enum value
+        );
+
+        await addColumn(
+            "order_item", //table
+            "order_item_status",//column
+            `ENUM(
+            'PENDING',
+            'CONFIRMED',
+            'PROCESSING',
+            'SHIPPED',
+            'DELIVERED',
+            'CANCELLED',
+            'RETURN_REQUEST',
+            'RETURN_ACCEPT',
+            'RETURN_REJECT'
+        ) NOT NULL` // enum value
+        );
+
+
+
         // Order status
         await db.query(`
             CREATE TABLE IF NOT EXISTS order_status(
@@ -827,19 +880,19 @@ async function startServer() {
         );
 
 
-        await modifyColumn(
-            "orders",
-            "order_status",
-            `ENUM(
-            'PENDING',
-            'CONFIRMED',
-            'PROCESSING',
-            'SHIPPED',
-            'DELIVERED',
-            'CANCELLED',
-            'RETURN'
-        ) NOT NULL DEFAULT 'PENDING'`
-        );
+        // await modifyColumn(
+        //     "orders",
+        //     "order_status",
+        //     `ENUM(
+        //     'PENDING',
+        //     'CONFIRMED',
+        //     'PROCESSING',
+        //     'SHIPPED',
+        //     'DELIVERED',
+        //     'CANCELLED',
+        //     'RETURN'
+        // ) NOT NULL DEFAULT 'PENDING'`
+        // );
 
 
         // review table
@@ -989,7 +1042,6 @@ CREATE TABLE IF NOT EXISTS review (
 
 
         await addColumn(
-
             "sub_home_page",
             "image_url",
             "VARCHAR(250) NOT NULL"
@@ -1000,6 +1052,12 @@ CREATE TABLE IF NOT EXISTS review (
         await addColumn(
             "sub_home_page",
             "description",
+            "TEXT"
+        );
+
+        await addColumn(
+            "order_status",
+            "remark",
             "TEXT"
         );
 

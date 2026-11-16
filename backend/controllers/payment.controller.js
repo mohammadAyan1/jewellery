@@ -396,10 +396,11 @@ export const verifyPayment = async (req, res) => {
 
 
             await connection.execute(
-                `INSERT INTO order_status(
-            order_id,
-            order_status='CONFIRMED',
-            ) VALUES(?,?)`, [payment.order_id]
+                `INSERT INTO order_status (
+        order_id,
+        order_status
+    ) VALUES (?, ?)`,
+                [payment.order_id, 'CONFIRMED']
             );
 
             // Payment SUCCESS hone ke baad hi reward used mark karo
