@@ -1000,6 +1000,13 @@ export const updateOrderStatus = async (req, res) => {
             [newStatus, orderId]
         );
 
+
+        await connection.execute(
+            `UPDATE order_item
+            SET order_item_status = ?
+            WHERE id = ?`, [newStatus, orders[0].id]
+        )
+
         // 4. Insert status history
         const [history] = await connection.execute(
             `INSERT INTO order_status (
@@ -1181,6 +1188,156 @@ export const returnOrderRequest = async (req, res) => {
 };
 
 
+// Return Order Item Request
+export const returnOrderItemRequest = async (req, res) => {
+    let connection;
+
+    try {
+        const { orderId, orderItemId } = req.params;
+        const { order_status, remark } = req.body;
+
+
+        // Allowed statuses
+        const allowedStatuses = [
+            "RETURN_REQUEST"
+        ];
+
+
+
+        if (!remark) {
+            return res.status(400).json({
+                success: false,
+                message: "Remark is compulsory"
+            });
+        }
+
+        // Validate order ID
+        if (!Number.isInteger(Number(orderId)) || Number(orderId) <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid order ID"
+            });
+        }
+
+        if (!Number.isInteger(Number(orderItemId)) || Number(orderItemId) <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid order item ID"
+            });
+        }
+
+        // Validate status
+        const newStatus = String(order_status || "").trim().toUpperCase();
+
+        if (!allowedStatuses.includes(newStatus)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid order item status",
+                allowedStatuses
+            });
+        }
+
+        connection = await db.getConnection();
+
+        await connection.beginTransaction();
+
+        // 1. Check order exists and lock the row
+        const [orders] = await connection.execute(
+            `SELECT id, order_status
+             FROM orders
+             WHERE id = ?
+             FOR UPDATE`,
+            [orderId]
+        );
+
+
+
+        if (orders.length === 0) {
+            await connection.rollback();
+
+            return res.status(404).json({
+                success: false,
+                message: "Order not found"
+            });
+        }
+
+
+        // if (orders[0].id !== orderItemId) {
+        //     return res.status(400).json({
+        //         success: false,
+        //         message: `Order item id did not match`
+        //     });
+        // }
+
+
+        const currentStatus = orders[0].order_status;
+
+        // 2. Check same status
+        if (currentStatus === newStatus) {
+            await connection.rollback();
+
+            return res.status(400).json({
+                success: false,
+                message: `Whole Order is already ${newStatus}`
+            });
+        }
+
+        // 3. Update current status in orders table
+        await connection.execute(
+            `UPDATE order_item
+             SET order_item_status = ?
+             WHERE id = ?`,
+            [newStatus, orderItemId]
+        );
+
+        // 4. Insert status history
+        const [history] = await connection.execute(
+            `INSERT INTO order_status (
+                order_id,
+                order_item_id,
+                order_status,
+                remark
+            ) VALUES (?, ?, ?, ?)`,
+            [orderId, orderItemId, newStatus, remark || null]
+        );
+
+        // 5. Commit transaction
+        await connection.commit();
+
+        return res.status(200).json({
+            success: true,
+            message: "Order item status updated successfully",
+
+            data: {
+                order_id: Number(orderId),
+                previous_status: currentStatus,
+                current_status: newStatus,
+                history_id: history.insertId
+            }
+        });
+
+    } catch (error) {
+
+        if (connection) {
+            await connection.rollback().catch(() => { });
+        }
+
+        console.error("Update Order item Status Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to update order item status",
+            error: error.message
+        });
+
+    } finally {
+
+        if (connection) {
+            connection.release();
+        }
+    }
+};
+
 // Admin can accept or reject the user return rewuest of the order
 export const Accept_Reject_ReturnOrderRequest = async (req, res) => {
     let connection;
@@ -1302,6 +1459,152 @@ export const Accept_Reject_ReturnOrderRequest = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Failed to accept or reject order return request",
+            error: error.message
+        });
+
+    } finally {
+
+        if (connection) {
+            connection.release();
+        }
+    }
+};
+
+
+
+// Admin can accept or reject the user return rewuest of the order
+export const Accept_Reject_ReturnOrderItemRequest = async (req, res) => {
+    let connection;
+
+    try {
+        const { orderId, orderItemId } = req.params;
+        const { order_status, remark } = req.body;
+
+
+        // Allowed statuses
+        const allowedStatuses = [
+            "RETURN_ACCEPT",
+            "RETURN_REJECT"
+        ];
+
+
+        const allowedAdminToToggleOrderReturnRequest = [
+            "RETURN_ACCEPT",
+            "RETURN_REJECT",
+            "RETURN_REQUEST"
+        ];
+
+
+
+
+        // Validate order ID
+        if (!Number.isInteger(Number(orderId)) || Number(orderId) <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid order ID"
+            });
+        }
+
+
+        // Validate order item ID
+        if (!Number.isInteger(Number(orderItemId)) || Number(orderItemId) <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid order item ID"
+            });
+        }
+
+        // Validate status
+        const newStatus = String(order_status || "").trim().toUpperCase();
+
+        if (!allowedStatuses.includes(newStatus)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid order item status",
+                allowedStatuses
+            });
+        }
+
+        connection = await db.getConnection();
+
+        await connection.beginTransaction();
+
+        // 1. Check order exists and lock the row
+        const [orders] = await connection.execute(
+            `SELECT id, order_status
+             FROM orders
+             WHERE id = ?
+             FOR UPDATE`,
+            [orderId]
+        );
+
+        if (orders.length === 0) {
+            await connection.rollback();
+
+            return res.status(404).json({
+                success: false,
+                message: "Order not found"
+            });
+        }
+
+        const currentStatus = orders[0].order_status;
+
+        // 2. Check same status
+
+
+        // if (!allowedAdminToToggleOrderReturnRequest.includes(orders[0].order_status)) {
+        //     return res.status(400).json({
+        //         success: false,
+        //         message: "This order item is not eligible for return processing."
+        //     });
+        // }
+        // 3. Update current status in orders table
+        await connection.execute(
+            `UPDATE order_item
+             SET order_item_status = ?
+             WHERE id = ?`,
+            [newStatus, orderItemId]
+        );
+
+
+
+        // 4. Insert status history
+        const [history] = await connection.execute(
+            `INSERT INTO order_status (
+                order_id,
+                order_item_id,
+                order_status,
+                remark
+            ) VALUES (?, ?, ?, ?)`,
+            [orderId, orderItemId, newStatus, remark || null]
+        );
+
+        // 5. Commit transaction
+        await connection.commit();
+
+        return res.status(200).json({
+            success: true,
+            message: `Order item Return Request ${newStatus == "RETURN_ACCEPT" ? "Accepted successfully" : "Rejected"} `,
+
+            data: {
+                order_id: Number(orderId),
+                previous_status: currentStatus,
+                current_status: newStatus,
+                history_id: history.insertId
+            }
+        });
+
+    } catch (error) {
+
+        if (connection) {
+            await connection.rollback().catch(() => { });
+        }
+
+        console.error("Update Order item Status Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to accept or reject order item return request",
             error: error.message
         });
 

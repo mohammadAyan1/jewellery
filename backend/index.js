@@ -56,7 +56,7 @@ app.use(cookieParser());
 
 app.use(
     cors({
-        origin: [process.env.CLIENT_URL || "http://localhost:5173", "http://localhost:3001", "https://jewelry-chi-silk.vercel.app", "https://admin-jewellery.vercel.app", "https://jewelerry.netlify.app", "https://admin-nursery.vercel.app"],
+        origin: [process.env.CLIENT_URL || "http://localhost:5173", "http://localhost:3001", "https://jewelry-chi-silk.vercel.app", "https://admin-jewellery.vercel.app", "https://jewelerry.netlify.app", "https://admin-nursery.vercel.app", "https://shubham-nursery.onrender.com"],
         credentials: true
     })
 );
@@ -807,6 +807,41 @@ async function startServer() {
         ) NOT NULL` // enum value
         );
 
+
+
+        await addColumn(
+            "order_status",
+            "order_item_id",
+            "INT NULL DEFAULT NULL"
+        );
+
+
+
+        const [fkExists] = await db.query(`
+    SELECT CONSTRAINT_NAME
+    FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+    WHERE CONSTRAINT_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'order_status'
+    AND CONSTRAINT_NAME = 'fk_order_status_order_item'
+    AND CONSTRAINT_TYPE = 'FOREIGN KEY'
+`);
+
+        if (fkExists.length === 0) {
+
+            await db.query(`
+        ALTER TABLE order_status
+        ADD CONSTRAINT fk_order_status_order_item
+        FOREIGN KEY (order_item_id)
+        REFERENCES order_item(id)
+        ON DELETE SET NULL
+    `);
+
+            console.log("Foreign key added successfully");
+
+        } else {
+            console.log("Foreign key already exists");
+        }
+
         await addColumn(
             "order_item", //table
             "order_item_status",//column
@@ -880,19 +915,6 @@ async function startServer() {
         );
 
 
-        // await modifyColumn(
-        //     "orders",
-        //     "order_status",
-        //     `ENUM(
-        //     'PENDING',
-        //     'CONFIRMED',
-        //     'PROCESSING',
-        //     'SHIPPED',
-        //     'DELIVERED',
-        //     'CANCELLED',
-        //     'RETURN'
-        // ) NOT NULL DEFAULT 'PENDING'`
-        // );
 
 
         // review table
