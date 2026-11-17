@@ -130,7 +130,7 @@ export const createHomePageProduct = async (req, res) => {
 export const updateHomePageProduct = async (req, res) => {
     try {
 
-        const { id } = req.params;
+        const { id } = req.query;
 
         const {
             home_page_id,
@@ -276,7 +276,7 @@ export const updateHomePageProduct = async (req, res) => {
 export const deleteHomePageProduct = async (req, res) => {
     try {
 
-        const { id } = req.params;
+        const { id } = req.query;
 
 
         if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
@@ -347,6 +347,10 @@ export const getAllHomePageProducts = async (req, res) => {
     try {
 
         const { home_page_id, sub_home_page_id } = req.query;
+        console.log('====================================');
+        console.log(home_page_id);
+        console.log(sub_home_page_id);
+        console.log('====================================');
 
         const params = [];
         const conditions = [];

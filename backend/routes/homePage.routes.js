@@ -66,12 +66,17 @@ registerApi(
         basePath: "/api/home-page",
         summary: "Get home page by ID",
         tags: ["Home Page"],
-        params: {
-            id: {
-                type: "integer",
-                required: true
+        parameters: [
+            {
+                name: "id",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                },
+                example: 1
             }
-        }
+        ]
     }
 );
 
@@ -85,7 +90,31 @@ registerApi(
     {
         basePath: "/api/home-page",
         summary: "Update home page",
-        tags: ["Home Page"]
+        tags: ["Home Page"],
+        parameters: [
+            {
+                name: "id",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                },
+                example: 1
+            }
+        ],
+
+        requestBody: {
+            required: true,
+            content: {
+                "application/json": {
+                    example: {
+                        heading: "Featured Collections"
+                    }
+                }
+            }
+        }
+
+
     }
 );
 
@@ -99,7 +128,20 @@ registerApi(
     {
         basePath: "/api/home-page",
         summary: "Delete home page",
-        tags: ["Home Page"]
+        tags: ["Home Page"],
+
+        parameters: [
+            {
+                name: "id",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                },
+                example: 1
+            }
+        ],
+
     }
 );
 

@@ -54,7 +54,34 @@ registerApi(
     {
         basePath: "/api/home-page-product",
         summary: "Update home page product",
-        tags: ["Home Page Product"]
+        tags: ["Home Page Product"],
+        parameters: [
+            {
+                name: "id",
+                in: "query",
+                required: false,
+                description: "ID",
+                schema: {
+                    type: "number"
+                },
+                example: 1
+            },
+        ],
+
+        requestBody: {
+            required: true,
+            content: {
+                "application/json": {
+                    example: {
+                        home_page_id: 1,
+                        sub_home_page_id: 2,
+                        product_id: 10,
+                        variant_id: 15
+                    }
+                }
+            }
+        }
+
     }
 );
 
@@ -68,7 +95,20 @@ registerApi(
     {
         basePath: "/api/home-page-product",
         summary: "Delete home page product",
-        tags: ["Home Page Product"]
+        tags: ["Home Page Product"],
+        parameters: [
+
+            {
+                name: "id",
+                in: "query",
+                required: false,
+                description: "Home page ID",
+                schema: {
+                    type: "number"
+                },
+                example: 1
+            },
+        ]
     }
 );
 
@@ -88,42 +128,76 @@ registerApi(
 
 
 // BLOCK GET SINGLE
+// registerApi(
+//     homePageProductRoutes,
+//     "get",
+//     "/:home_page_id/:sub_home_page_id",
+//     getAllHomePageProducts,
+//     {
+//         basePath: "/api/home-page-product",
+//         summary: "Get home page product by ID (Restricted)",
+//         tags: ["Home Page Product"],
+//         parameters: [
+//             {
+//                 name: "home_page_id",
+//                 // in: "path",
+//                 // required: true,
+//                 description: "home page id",
+//                 schema: {
+//                     type: "number"
+//                 },
+//                 example: 1
+//             },
+//             {
+//                 name: "sub_home_page_id",
+//                 // in: "path",
+//                 // required: true,
+//                 description: "sub home page id",
+//                 schema: {
+//                     type: "number"
+//                 },
+//                 example: 1
+//             }
+//         ],
+
+
+
+//     }
+// );
+
+
 registerApi(
     homePageProductRoutes,
     "get",
-    "/:id/:sub_id",
+    "/byId",
     getAllHomePageProducts,
     {
         basePath: "/api/home-page-product",
-        summary: "Get home page product by ID (Restricted)",
+        summary: "Get home page products",
         tags: ["Home Page Product"],
         parameters: [
             {
-                name: "id",
-                in: "path",
-                // required: true,
-                description: "home page id",
+                name: "home_page_id",
+                in: "query",
+                required: false,
+                description: "Home page ID",
                 schema: {
                     type: "number"
                 },
                 example: 1
             },
             {
-                name: "sub_id",
-                in: "path",
-                // required: true,
-                description: "sub home page id",
+                name: "sub_home_page_id",
+                in: "query",
+                required: false,
+                description: "Sub home page ID",
                 schema: {
                     type: "number"
                 },
                 example: 1
             }
-        ],
-
-
-
+        ]
     }
 );
-
 
 export default homePageProductRoutes;

@@ -229,7 +229,7 @@ export const getSubHomePageById = async (req, res) => {
                 shp.image_url,
                 shp.created_at,
                 shp.updated_at,
-                shp.description
+                shp.description,
 
                 hp.heading AS home_page_heading
 
@@ -280,9 +280,12 @@ export const updateSubHomePage = async (req, res) => {
         const {
             home_page_id,
             sub_heading,
-            image_url,
+            // image_url,
             description
         } = req.body;
+        let uploadedImagePath = null;
+        const files = req.organizedFiles || [];
+
 
 
         if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
@@ -306,12 +309,44 @@ export const updateSubHomePage = async (req, res) => {
             });
         }
 
-        if (!image_url || !image_url.trim()) {
+
+
+        if (files.length > 1) {
             return res.status(400).json({
                 success: false,
-                message: "Image URL is required"
+                message: "Only one  image is allowed"
             });
         }
+
+        const image = files.length === 1 ? files[0] : null;
+
+
+        if (image && image.category !== "image") {
+            return res.status(400).json({
+                success: false,
+                message: "Only an image is allowed"
+            });
+        }
+
+
+        const [subHomePage] = await db.execute(
+            `SELECT id ,image_url FROM sub_home_page WHERE id = ?`, [id]
+        )
+
+
+        let imageUrl = null;
+
+        if (image) {
+            imageUrl = image.path;
+
+            uploadedImagePath = path.resolve(
+                process.cwd(),
+                image.path
+            );
+        } else {
+            imageUrl = subHomePage[0]?.image_url
+        }
+
 
 
         const [homePage] = await db.execute(
@@ -322,6 +357,8 @@ export const updateSubHomePage = async (req, res) => {
             `,
             [home_page_id]
         );
+
+
 
         if (homePage.length === 0) {
             return res.status(404).json({
@@ -346,7 +383,7 @@ export const updateSubHomePage = async (req, res) => {
             [
                 home_page_id,
                 sub_heading.trim(),
-                image_url.trim(),
+                imageUrl,
                 description,
                 id
             ]
@@ -375,6 +412,18 @@ export const updateSubHomePage = async (req, res) => {
         });
 
     } catch (error) {
+
+        if (uploadedImagePath) {
+            try {
+                await fs.unlink(uploadedImagePath);
+
+
+            } catch (deleteError) {
+                if (deleteError.code !== "ENOENT") {
+
+                }
+            }
+        }
 
         console.error("Update Sub Home Page Error:", error);
 

@@ -116,7 +116,19 @@ registerApi(
     {
         basePath: "/api/sub-home-page",
         summary: "Get sub home page by ID",
-        tags: ["Sub Home Page"]
+        tags: ["Sub Home Page"],
+        parameters: [
+            {
+                name: "id",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                },
+                example: 1
+            }
+        ],
+
     }
 );
 
@@ -126,11 +138,74 @@ registerApi(
     subHomePageRoutes,
     "put",
     "/update/:id",
-    [requiredAuth, authorization, updateSubHomePage],
+    [requiredAuth, authorization, ...uploadFiles("homepage", "put"), updateSubHomePage],
     {
         basePath: "/api/sub-home-page",
         summary: "Update sub home page",
-        tags: ["Sub Home Page"]
+        tags: ["Sub Home Page"],
+        parameters: [
+            {
+                name: "id",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                },
+                example: 1
+            }
+        ],
+
+
+        requestBody: {
+            required: true,
+            content: {
+                "multipart/form-data": {
+                    schema: {
+                        type: "object",
+
+                        required: [
+                            "sub_heading",
+                            "home_page_id"
+                        ],
+
+                        properties: {
+                            sub_heading: {
+                                type: "string",
+
+                                example: "Trending Products",
+
+                                description: "sub home page name"
+                            },
+
+                            description: {
+                                type: "String",
+                                example: "This is the description",
+                                description: "sub home page name"
+                            },
+
+                            home_page_id: {
+                                type: "number",
+                                example: 1,
+                                description: "Enter home page id "
+
+                            },
+
+                            files: {
+                                type: "array",
+
+                                description: "Optional files, maximum 1 files",
+
+                                items: {
+                                    type: "string",
+                                    format: "binary"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
     }
 );
 
@@ -144,7 +219,19 @@ registerApi(
     {
         basePath: "/api/sub-home-page",
         summary: "Delete sub home page",
-        tags: ["Sub Home Page"]
+        tags: ["Sub Home Page"],
+        parameters: [
+            {
+                name: "id",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                },
+                example: 1
+            }
+        ],
+
     }
 );
 

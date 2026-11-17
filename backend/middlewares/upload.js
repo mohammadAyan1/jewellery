@@ -129,11 +129,17 @@ async function organizeFiles(req, res, next) {
             });
         }
 
-        if (files.length === 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Please select at least one file",
-            });
+        if (req.httpMethods !== "put") {
+
+
+
+            if (files.length === 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Please select at least one file",
+                });
+            }
+
         }
 
         // file-type is an ESM package
@@ -241,7 +247,7 @@ async function organizeFiles(req, res, next) {
 }
 
 // Middleware factory
-function uploadFiles(parentFolder) {
+function uploadFiles(parentFolder, methods) {
 
 
 
@@ -255,7 +261,8 @@ function uploadFiles(parentFolder) {
 
     return [
         (req, res, next) => {
-            req.uploadParentFolder = parentFolder;
+            req.uploadParentFolder = parentFolder
+            req.httpMethods = methods;
             next();
         },
 
