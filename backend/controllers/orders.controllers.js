@@ -1004,7 +1004,7 @@ export const updateOrderStatus = async (req, res) => {
         await connection.execute(
             `UPDATE order_item
             SET order_item_status = ?
-            WHERE id = ?`, [newStatus, orders[0].id]
+            WHERE order_id = ?`, [newStatus, orderId]
         )
 
         // 4. Insert status history

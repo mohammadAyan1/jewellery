@@ -396,6 +396,13 @@ export const verifyPayment = async (req, res) => {
 
 
             await connection.execute(
+                `UPDATE order_item
+                SET order_item_status='CONFIRMED'
+                WHERE order_id = ?`, [payment.order_id]
+            )
+
+
+            await connection.execute(
                 `INSERT INTO order_status (
         order_id,
         order_status
