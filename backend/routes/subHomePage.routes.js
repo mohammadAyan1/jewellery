@@ -94,7 +94,7 @@ registerApi(
     subHomePageRoutes,
     "get",
     "/",
-    [requiredAuth, authorization, getAllSubHomePages],
+    [getAllSubHomePages],
     {
         basePath: "/api/sub-home-page",
         summary: "Get all sub home pages",
@@ -112,7 +112,7 @@ registerApi(
     subHomePageRoutes,
     "get",
     "/:id",
-    [requiredAuth, authorization, getSubHomePageById],
+    [getSubHomePageById],
     {
         basePath: "/api/sub-home-page",
         summary: "Get sub home page by ID",

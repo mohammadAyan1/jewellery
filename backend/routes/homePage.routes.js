@@ -47,7 +47,7 @@ registerApi(
     homePageRoutes,
     "get",
     "/",
-    [requiredAuth, authorization, getAllHomePages],
+    [getAllHomePages],
     {
         basePath: "/api/home-page",
         summary: "Get all home pages",
@@ -61,7 +61,7 @@ registerApi(
     homePageRoutes,
     "get",
     "/:id",
-    [requiredAuth, authorization, getHomePageById],
+    [getHomePageById],
     {
         basePath: "/api/home-page",
         summary: "Get home page by ID",
