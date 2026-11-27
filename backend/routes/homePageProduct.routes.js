@@ -18,6 +18,34 @@ const homePageProductRoutes = express.Router();
 
 
 // CREATE
+// registerApi(
+//     homePageProductRoutes,
+//     "post",
+//     "/create",
+//     [requiredAuth, authorization, createHomePageProduct],
+//     {
+//         basePath: "/api/home-page-product",
+//         summary: "Add product to home page",
+//         tags: ["Home Page Product"],
+
+//         requestBody: {
+//             required: true,
+//             content: {
+//                 "application/json": {
+//                     example: {
+//                         home_page_id: 1,
+//                         sub_home_page_id: 2,
+//                         product_id: 10,
+//                         variant_id: 15
+//                     }
+//                 }
+//             }
+//         }
+//     }
+// );
+
+
+
 registerApi(
     homePageProductRoutes,
     "post",
@@ -25,25 +53,76 @@ registerApi(
     [requiredAuth, authorization, createHomePageProduct],
     {
         basePath: "/api/home-page-product",
-        summary: "Add product to home page",
+        summary: "Add multiple products to home page",
         tags: ["Home Page Product"],
 
         requestBody: {
             required: true,
             content: {
                 "application/json": {
+                    schema: {
+                        type: "object",
+                        required: [
+                            "home_page_id",
+                            "sub_home_page_id",
+                            "products"
+                        ],
+                        properties: {
+                            home_page_id: {
+                                type: "integer",
+                                example: 1
+                            },
+                            sub_home_page_id: {
+                                type: "integer",
+                                example: 2
+                            },
+                            products: {
+                                type: "array",
+                                minItems: 1,
+                                items: {
+                                    type: "object",
+                                    required: [
+                                        "product_id",
+                                        "variant_id"
+                                    ],
+                                    properties: {
+                                        product_id: {
+                                            type: "integer",
+                                            example: 10
+                                        },
+                                        variant_id: {
+                                            type: "integer",
+                                            example: 15
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+
                     example: {
                         home_page_id: 1,
                         sub_home_page_id: 2,
-                        product_id: 10,
-                        variant_id: 15
+                        products: [
+                            {
+                                product_id: 10,
+                                variant_id: 15
+                            },
+                            {
+                                product_id: 20,
+                                variant_id: 25
+                            },
+                            {
+                                product_id: 30,
+                                variant_id: 35
+                            }
+                        ]
                     }
                 }
             }
         }
     }
 );
-
 
 // UPDATE
 registerApi(

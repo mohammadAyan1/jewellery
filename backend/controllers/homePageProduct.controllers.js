@@ -2,118 +2,346 @@ import db from "../config/db.js";
 
 
 // CREATE HOME PAGE PRODUCT
+// export const createHomePageProduct = async (req, res) => {
+//     try {
+
+//         const {
+//             home_page_id,
+//             sub_home_page_id,
+//             product_id,
+//             variant_id
+//         } = req.body;
+
+
+//         const ids = {
+//             home_page_id,
+//             sub_home_page_id,
+//             product_id,
+//             variant_id
+//         };
+
+
+//         for (const [key, value] of Object.entries(ids)) {
+
+//             if (
+//                 value === undefined ||
+//                 !Number.isInteger(Number(value)) ||
+//                 Number(value) <= 0
+//             ) {
+//                 return res.status(400).json({
+//                     success: false,
+//                     message: `${key} must be a valid positive integer`
+//                 });
+//             }
+//         }
+
+
+//         // Validate Home Page, Sub Home Page, Product and Variant
+//         const [validation] = await db.execute(
+//             `
+//             SELECT
+//                 hp.id AS home_page_id,
+//                 shp.id AS sub_home_page_id,
+//                 p.id AS product_id,
+//                 pv.id AS variant_id
+
+//             FROM home_page AS hp
+
+//             INNER JOIN sub_home_page AS shp
+//                 ON shp.home_page_id = hp.id
+
+//             INNER JOIN product AS p
+//                 ON p.id = ?
+
+//             INNER JOIN product_variant AS pv
+//                 ON pv.product_id = p.id
+
+//             WHERE
+//                 hp.id = ?
+//                 AND shp.id = ?
+//                 AND pv.id = ?
+//             `,
+//             [
+//                 product_id,
+//                 home_page_id,
+//                 sub_home_page_id,
+//                 variant_id
+//             ]
+//         );
+
+
+//         if (validation.length === 0) {
+//             return res.status(400).json({
+//                 success: false,
+//                 message: "Invalid home page, sub home page, product or variant mapping"
+//             });
+//         }
+
+
+//         // Insert Product
+//         const [result] = await db.execute(
+//             `
+//             INSERT INTO home_page_product
+//             (
+//                 home_page_id,
+//                 sub_home_page_id,
+//                 product_id,
+//                 variant_id
+//             )
+
+//             VALUES (?, ?, ?, ?)
+//             `,
+//             [
+//                 home_page_id,
+//                 sub_home_page_id,
+//                 product_id,
+//                 variant_id
+//             ]
+//         );
+
+
+//         return res.status(201).json({
+//             success: true,
+//             message: "Home page product created successfully",
+
+//             data: {
+//                 id: result.insertId,
+//                 home_page_id,
+//                 sub_home_page_id,
+//                 product_id,
+//                 variant_id
+//             }
+//         });
+
+//     } catch (error) {
+
+//         console.error("Create Home Page Product Error:", error);
+
+//         return res.status(500).json({
+//             success: false,
+//             message: "Internal server error",
+//             error: error.message
+//         });
+//     }
+// };
+
+
 export const createHomePageProduct = async (req, res) => {
+    let connection;
+
     try {
 
         const {
             home_page_id,
             sub_home_page_id,
-            product_id,
-            variant_id
+            products
         } = req.body;
 
 
-        const ids = {
-            home_page_id,
-            sub_home_page_id,
-            product_id,
-            variant_id
-        };
+        // 1. Validate Required Fields
+        if (
+            home_page_id === undefined ||
+            sub_home_page_id === undefined ||
+            !Array.isArray(products) ||
+            products.length === 0
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid request payload"
+            });
+        }
 
 
-        for (const [key, value] of Object.entries(ids)) {
+        // 2. Validate Home Page IDs
+        const homePageId = Number(home_page_id);
+        const subHomePageId = Number(sub_home_page_id);
+
+        if (
+            !Number.isInteger(homePageId) ||
+            homePageId <= 0 ||
+            !Number.isInteger(subHomePageId) ||
+            subHomePageId <= 0
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid home_page_id or sub_home_page_id"
+            });
+        }
+
+
+        // 3. Validate Products Array
+        const validatedProducts = [];
+
+        for (let i = 0; i < products.length; i++) {
+
+            const item = products[i];
+
+            if (!item || typeof item !== "object" || Array.isArray(item)) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Invalid product object at index ${i} `
+                });
+            }
+
+            const productId = Number(item.product_id);
+            const variantId = Number(item.variant_id);
 
             if (
-                value === undefined ||
-                !Number.isInteger(Number(value)) ||
-                Number(value) <= 0
+                !Number.isInteger(productId) ||
+                productId <= 0 ||
+                !Number.isInteger(variantId) ||
+                variantId <= 0
             ) {
                 return res.status(400).json({
                     success: false,
-                    message: `${key} must be a valid positive integer`
+                    message: `Invalid product_id or variant_id at index ${i} `
+                });
+            }
+
+            validatedProducts.push({
+                product_id: productId,
+                variant_id: variantId
+            });
+        }
+
+
+        // 4. Start Transaction
+        connection = await db.getConnection();
+
+        await connection.beginTransaction();
+
+
+        // 5. Validate Home Page and Sub Home Page
+        const [homePage] = await connection.execute(
+            `
+            SELECT hp.id
+            FROM home_page hp
+
+            INNER JOIN sub_home_page shp
+                ON shp.home_page_id = hp.id
+
+            WHERE hp.id = ?
+    AND shp.id = ?
+        `,
+            [homePageId, subHomePageId]
+        );
+
+
+        if (homePage.length === 0) {
+
+            await connection.rollback();
+
+            return res.status(400).json({
+                success: false,
+                message: "Invalid home page or sub home page mapping"
+            });
+        }
+
+
+        // 6. Validate Product and Variant Mapping
+        for (let i = 0; i < validatedProducts.length; i++) {
+
+            const {
+                product_id,
+                variant_id
+            } = validatedProducts[i];
+
+
+            const [validation] = await connection.execute(
+                `
+                SELECT
+p.id AS product_id,
+    pv.id AS variant_id
+
+                FROM product p
+
+                INNER JOIN product_variant pv
+                    ON pv.product_id = p.id
+
+                WHERE p.id = ?
+    AND pv.id = ?
+        `,
+                [product_id, variant_id]
+            );
+
+
+            if (validation.length === 0) {
+
+                await connection.rollback();
+
+                return res.status(400).json({
+                    success: false,
+                    message: `Invalid product or variant mapping at index ${i} `,
+                    data: {
+                        product_id,
+                        variant_id
+                    }
                 });
             }
         }
 
 
-        // Validate Home Page, Sub Home Page, Product and Variant
-        const [validation] = await db.execute(
-            `
-            SELECT
-                hp.id AS home_page_id,
-                shp.id AS sub_home_page_id,
-                p.id AS product_id,
-                pv.id AS variant_id
+        // 7. Prepare Bulk Insert
+        const values = [];
 
-            FROM home_page AS hp
+        const placeholders = validatedProducts
+            .map(() => "(?, ?, ?, ?)")
+            .join(", ");
 
-            INNER JOIN sub_home_page AS shp
-                ON shp.home_page_id = hp.id
 
-            INNER JOIN product AS p
-                ON p.id = ?
+        validatedProducts.forEach(({ product_id, variant_id }) => {
 
-            INNER JOIN product_variant AS pv
-                ON pv.product_id = p.id
-
-            WHERE
-                hp.id = ?
-                AND shp.id = ?
-                AND pv.id = ?
-            `,
-            [
+            values.push(
+                homePageId,
+                subHomePageId,
                 product_id,
-                home_page_id,
-                sub_home_page_id,
                 variant_id
-            ]
-        );
+            );
+
+        });
 
 
-        if (validation.length === 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid home page, sub home page, product or variant mapping"
-            });
-        }
-
-
-        // Insert Product
-        const [result] = await db.execute(
+        // 8. Insert Products
+        const [result] = await connection.execute(
             `
             INSERT INTO home_page_product
-            (
-                home_page_id,
-                sub_home_page_id,
-                product_id,
-                variant_id
-            )
-
-            VALUES (?, ?, ?, ?)
-            `,
-            [
-                home_page_id,
-                sub_home_page_id,
-                product_id,
-                variant_id
-            ]
+    (
+        home_page_id,
+        sub_home_page_id,
+        product_id,
+        variant_id
+    )
+            VALUES ${placeholders}
+`,
+            values
         );
 
 
+        // 9. Commit Transaction
+        await connection.commit();
+
+
+        // 10. Success Response
         return res.status(201).json({
             success: true,
-            message: "Home page product created successfully",
+            message: "Home page products created successfully",
 
             data: {
-                id: result.insertId,
-                home_page_id,
-                sub_home_page_id,
-                product_id,
-                variant_id
+                inserted_count: result.affectedRows,
+
+                home_page_id: homePageId,
+                sub_home_page_id: subHomePageId,
+
+                products: validatedProducts
             }
         });
 
+
     } catch (error) {
+
+        if (connection) {
+            await connection.rollback();
+        }
 
         console.error("Create Home Page Product Error:", error);
 
@@ -122,11 +350,250 @@ export const createHomePageProduct = async (req, res) => {
             message: "Internal server error",
             error: error.message
         });
+
+    } finally {
+
+        if (connection) {
+            connection.release();
+        }
+
     }
 };
 
 
+// export const createHomePageProduct = async (req, res) => {
+//     let connection;
+
+//     try {
+
+//         const {
+//             home_page_id,
+//             sub_home_page_id,
+//             product_ids,
+//             variant_ids
+//         } = req.body;
+
+
+//         // Validate required fields
+//         if (
+//             !home_page_id ||
+//             !sub_home_page_id ||
+//             !Array.isArray(product_ids) ||
+//             !Array.isArray(variant_ids)
+//         ) {
+//             return res.status(400).json({
+//                 success: false,
+//                 message: "Invalid request payload"
+//             });
+//         }
+
+
+//         // Validate Home Page IDs
+//         const homePageId = Number(home_page_id);
+//         const subHomePageId = Number(sub_home_page_id);
+
+//         if (
+//             !Number.isInteger(homePageId) ||
+//             homePageId <= 0 ||
+//             !Number.isInteger(subHomePageId) ||
+//             subHomePageId <= 0
+//         ) {
+//             return res.status(400).json({
+//                 success: false,
+//                 message: "Invalid home_page_id or sub_home_page_id"
+//             });
+//         }
+
+
+//         // Check arrays length
+//         if (
+//             product_ids.length === 0 ||
+//             product_ids.length !== variant_ids.length
+//         ) {
+//             return res.status(400).json({
+//                 success: false,
+//                 message: "Product IDs and Variant IDs must have the same non-zero length"
+//             });
+//         }
+
+
+//         // Validate IDs and maintain index mapping
+//         const products = [];
+
+//         for (let i = 0; i < product_ids.length; i++) {
+
+//             const productId = Number(product_ids[i]);
+//             const variantId = Number(variant_ids[i]);
+
+//             if (
+//                 !Number.isInteger(productId) ||
+//                 productId <= 0 ||
+//                 !Number.isInteger(variantId) ||
+//                 variantId <= 0
+//             ) {
+//                 return res.status(400).json({
+//                     success: false,
+//                     message: `Invalid product_id or variant_id at index ${ i } `
+//                 });
+//             }
+
+//             products.push({
+//                 product_id: productId,
+//                 variant_id: variantId
+//             });
+//         }
+
+
+//         // Start Transaction
+//         connection = await db.getConnection();
+
+//         await connection.beginTransaction();
+
+
+//         // Validate Home Page and Sub Home Page
+//         const [homePage] = await connection.execute(
+//             `
+//             SELECT hp.id
+//             FROM home_page hp
+
+//             INNER JOIN sub_home_page shp
+//                 ON shp.home_page_id = hp.id
+
+//             WHERE hp.id = ?
+//             AND shp.id = ?
+//             `,
+//             [homePageId, subHomePageId]
+//         );
+
+
+//         if (homePage.length === 0) {
+
+//             await connection.rollback();
+
+//             return res.status(400).json({
+//                 success: false,
+//                 message: "Invalid home page or sub home page mapping"
+//             });
+//         }
+
+
+//         // Validate Product and Variant Mapping
+//         for (let i = 0; i < products.length; i++) {
+
+//             const { product_id, variant_id } = products[i];
+
+//             const [validation] = await connection.execute(
+//                 `
+//                 SELECT
+//                     p.id AS product_id,
+//                     pv.id AS variant_id
+
+//                 FROM product p
+
+//                 INNER JOIN product_variant pv
+//                     ON pv.product_id = p.id
+
+//                 WHERE p.id = ?
+//                 AND pv.id = ?
+//                 `,
+//                 [product_id, variant_id]
+//             );
+
+
+//             if (validation.length === 0) {
+
+//                 await connection.rollback();
+
+//                 return res.status(400).json({
+//                     success: false,
+//                     message: `Invalid product or variant mapping at index ${i}`,
+//                     data: {
+//                         product_id,
+//                         variant_id
+//                     }
+//                 });
+//             }
+//         }
+
+
+//         // Prepare Bulk Insert Values
+//         const values = [];
+
+//         const placeholders = products.map(() => "(?, ?, ?, ?)").join(", ");
+
+//         products.forEach(({ product_id, variant_id }) => {
+
+//             values.push(
+//                 homePageId,
+//                 subHomePageId,
+//                 product_id,
+//                 variant_id
+//             );
+
+//         });
+
+
+//         // Bulk Insert
+//         const [result] = await connection.execute(
+//             `
+//             INSERT INTO home_page_product
+//             (
+//                 home_page_id,
+//                 sub_home_page_id,
+//                 product_id,
+//                 variant_id
+//             )
+//             VALUES ${placeholders}
+//             `,
+//             values
+//         );
+
+
+//         // Commit Transaction
+//         await connection.commit();
+
+
+//         return res.status(201).json({
+//             success: true,
+//             message: "Home page products created successfully",
+
+//             data: {
+//                 inserted_count: result.affectedRows,
+//                 products: products.map((item, index) => ({
+//                     product_id: item.product_id,
+//                     variant_id: item.variant_id
+//                 }))
+//             }
+//         });
+
+
+//     } catch (error) {
+
+//         if (connection) {
+//             await connection.rollback();
+//         }
+
+//         console.error("Create Home Page Product Error:", error);
+
+//         return res.status(500).json({
+//             success: false,
+//             message: "Internal server error",
+//             error: error.message
+//         });
+
+//     } finally {
+
+//         if (connection) {
+//             connection.release();
+//         }
+
+//     }
+// };
+
 // UPDATE HOME PAGE PRODUCT
+
+
+
 export const updateHomePageProduct = async (req, res) => {
     try {
 

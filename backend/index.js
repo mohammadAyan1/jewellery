@@ -33,7 +33,7 @@ import homePageRoutes from "./routes/homePage.routes.js";
 import subHomePageRoutes from "./routes/subHomePage.routes.js";
 import homePageProductRoutes from "./routes/homePageProduct.routes.js";
 import adminReportsRoutes from "./routes/Adminreports.routes.js";
-
+import recommendedProductRoutes from "./routes/recommended.routes.js";
 
 const app = express();
 
@@ -153,6 +153,8 @@ app.use("/api/home-page-product", homePageProductRoutes);
 
 
 app.use("/api/admin_product_report", adminReportsRoutes);
+
+app.use("/api/recommended-product", recommendedProductRoutes)
 
 // ========================================
 // ERROR HANDLER
@@ -389,6 +391,7 @@ async function startServer() {
         )
 
         `);
+
         await db.query(
             `
 
@@ -409,6 +412,7 @@ async function startServer() {
 )
     `
         );
+
         await db.query(`
             CREATE TABLE IF NOT EXISTS coupon_variants (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -426,6 +430,7 @@ async function startServer() {
     UNIQUE KEY unique_coupon_variant (coupon_id, variant_id)
 )
             `);
+
         await db.query(
             `
             CREATE TABLE IF NOT EXISTS coupon_categories (
@@ -445,6 +450,7 @@ async function startServer() {
 )
             `
         );
+
         await db.query(
             `
             CREATE TABLE IF NOT EXISTS coupon_subcategories (
@@ -494,6 +500,7 @@ async function startServer() {
         )
 
         `);
+
         await db.query(
             `
 
@@ -514,6 +521,7 @@ async function startServer() {
 )
     `
         );
+
         await db.query(`
             CREATE TABLE IF NOT EXISTS reward_variants (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -531,6 +539,7 @@ async function startServer() {
     UNIQUE KEY unique_reward_variant (reward_id, variant_id)
 )
             `);
+
         await db.query(
             `
             CREATE TABLE IF NOT EXISTS reward_categories (
@@ -550,6 +559,7 @@ async function startServer() {
 )
             `
         );
+
         await db.query(
             `
             CREATE TABLE IF NOT EXISTS reward_subcategories (
@@ -664,200 +674,6 @@ async function startServer() {
 ) 
         `);
 
-        await addColumn(
-            "orders",
-            "subtotal",
-            "DECIMAL(10,2) NOT NULL DEFAULT 0"
-        );
-
-        await addColumn(
-            "orders",
-            "coupon_discount",
-            "DECIMAL(10,2) NOT NULL DEFAULT 0"
-        );
-
-        await addColumn(
-            "orders",
-            "reward_discount",
-            "DECIMAL(10,2) NOT NULL DEFAULT 0"
-        );
-
-        await addColumn(
-            "orders",
-            "total_amount",
-            "DECIMAL(10,2) NOT NULL DEFAULT 0"
-        );
-
-        await addColumn(
-            "orders",
-            "payment_method",
-            "ENUM('COD','ONLINE') NOT NULL DEFAULT 'COD'"
-        );
-
-        await addColumn(
-            "order_item",
-            "coupon_discount",
-            "DECIMAL(10,2) NOT NULL DEFAULT 0"
-        );
-
-        await addColumn(
-            "order_item",
-            "reward_discount",
-            "DECIMAL(10,2) NOT NULL DEFAULT 0"
-        );
-
-        await addColumn(
-            "coupons",
-            "expiry_date",
-            "DATETIME NULL"
-        );
-
-        await addColumn(
-            "coupons",
-            "max_discount",
-            "DECIMAL(10,2) NOT NULL DEFAULT 0"
-        );
-
-        await addColumn(
-            "rewards",
-            "is_used",
-            "BOOLEAN NOT NULL DEFAULT FALSE"
-        );
-
-        await addColumn(
-            "rewards",
-            "max_discount",
-            "DECIMAL(10,2) NULL"
-        );
-
-        await addColumn(
-            "orders",
-            "payment_status",
-            `ENUM('UNPAID',
-            'PENDING',
-            'PAID',
-            'FAILED',
-            'REFUNDED')DEFAULT 'UNPAID' AFTER payment_method`
-        );
-
-
-        await addColumn(
-            "orders",
-            "order_status",
-            `ENUM('PENDING',
-            'CONFIRMED',
-            'PROCESSING',
-            'SHIPPED',
-            'DELIVERED',
-            'CANCELLED'
-            )DEFAULT 'PENDING' AFTER payment_status`
-        );
-
-        await addColumn(
-            "orders",
-            "order_type",
-            `ENUM('CART','BUY_NOW') NOT NULL DEFAULT 'CART' AFTER payment_method`
-        );
-
-
-        await modifyColumn(
-            "coupons",
-            "max_discount",
-            "DECIMAL(10,2) NULL DEFAULT NULL"
-        );
-
-        await modifyColumn(
-            "rewards",
-            "max_discount",
-            "DECIMAL(10,2) NULL DEFAULT NULL"
-        );
-
-
-        await modifyColumn(
-            "orders", //table
-            "order_status",//column
-            `ENUM(
-            'PENDING',
-            'CONFIRMED',
-            'PROCESSING',
-            'SHIPPED',
-            'DELIVERED',
-            'CANCELLED',
-            'RETURN',
-            'RETURN_REQUEST',
-            'RETURN_ACCEPT',
-            'RETURN_REJECT'
-        ) NOT NULL DEFAULT 'PENDING'` // enum value
-        );
-
-        await modifyColumn(
-            "order_status", //table
-            "order_status",//column
-            `ENUM(
-            'PENDING',
-            'CONFIRMED',
-            'PROCESSING',
-            'SHIPPED',
-            'DELIVERED',
-            'CANCELLED',
-            'RETURN',
-            'RETURN_REQUEST',
-            'RETURN_ACCEPT',
-            'RETURN_REJECT'
-        ) NOT NULL` // enum value
-        );
-
-
-
-        await addColumn(
-            "order_status",
-            "order_item_id",
-            "INT NULL DEFAULT NULL"
-        );
-
-
-
-        const [fkExists] = await db.query(`
-    SELECT CONSTRAINT_NAME
-    FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
-    WHERE CONSTRAINT_SCHEMA = DATABASE()
-    AND TABLE_NAME = 'order_status'
-    AND CONSTRAINT_NAME = 'fk_order_status_order_item'
-    AND CONSTRAINT_TYPE = 'FOREIGN KEY'
-`);
-
-        if (fkExists.length === 0) {
-
-            await db.query(`
-        ALTER TABLE order_status
-        ADD CONSTRAINT fk_order_status_order_item
-        FOREIGN KEY (order_item_id)
-        REFERENCES order_item(id)
-        ON DELETE SET NULL
-    `);
-
-            console.log("Foreign key added successfully");
-
-        } else {
-            console.log("Foreign key already exists");
-        }
-
-        await addColumn(
-            "order_item", //table
-            "order_item_status",//column
-            `ENUM(
-            'PENDING',
-            'CONFIRMED',
-            'PROCESSING',
-            'SHIPPED',
-            'DELIVERED',
-            'CANCELLED',
-            'RETURN_REQUEST',
-            'RETURN_ACCEPT',
-            'RETURN_REJECT'
-        ) NOT NULL` // enum value
-        );
-
 
 
         // Order status
@@ -880,39 +696,6 @@ async function startServer() {
                 REFERENCES orders(id)
                 ON DELETE CASCADE
             )`);
-
-        // Address table
-        await db.query(`
-            CREATE TABLE IF NOT EXISTS address(
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            user_id INT NOT NULL,
-            is_default BOOLEAN NOT NULL DEFAULT FALSE,
-            country_code VARCHAR(10),
-            phone DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-            pin_code DECIMAL(6,2) NOT NULL DEFAULT 0.00,
-            city VARCHAR(250),
-            state VARCHAR(250),
-            country VARCHAR(250),
-            create_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-            FOREIGN KEY (user_id)
-                REFERENCES users(id)
-                ON DELETE CASCADE
-            )`);
-
-
-        await modifyColumn(
-            "address",
-            "phone",
-            "VARCHAR(15) NOT NULL"
-        );
-
-
-        await modifyColumn(
-            "address",
-            "pin_code",
-            "VARCHAR(8) NOT NULL"
-        );
 
 
 
@@ -1063,6 +846,147 @@ CREATE TABLE IF NOT EXISTS review (
         );
 
 
+        // Address table
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS address(
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            is_default BOOLEAN NOT NULL DEFAULT FALSE,
+            country_code VARCHAR(10),
+            phone DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+            pin_code DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+            city VARCHAR(250),
+            state VARCHAR(250),
+            country VARCHAR(250),
+            create_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id)
+                REFERENCES users(id)
+                ON DELETE CASCADE
+            )`);
+
+
+
+        await addColumn(
+            "orders",
+            "subtotal",
+            "DECIMAL(10,2) NOT NULL DEFAULT 0"
+        );
+
+        await addColumn(
+            "orders",
+            "coupon_discount",
+            "DECIMAL(10,2) NOT NULL DEFAULT 0"
+        );
+
+        await addColumn(
+            "orders",
+            "reward_discount",
+            "DECIMAL(10,2) NOT NULL DEFAULT 0"
+        );
+
+        await addColumn(
+            "orders",
+            "total_amount",
+            "DECIMAL(10,2) NOT NULL DEFAULT 0"
+        );
+
+        await addColumn(
+            "orders",
+            "payment_method",
+            "ENUM('COD','ONLINE') NOT NULL DEFAULT 'COD'"
+        );
+
+        await addColumn(
+            "order_item",
+            "coupon_discount",
+            "DECIMAL(10,2) NOT NULL DEFAULT 0"
+        );
+
+        await addColumn(
+            "order_item",
+            "reward_discount",
+            "DECIMAL(10,2) NOT NULL DEFAULT 0"
+        );
+
+        await addColumn(
+            "coupons",
+            "expiry_date",
+            "DATETIME NULL"
+        );
+
+        await addColumn(
+            "coupons",
+            "max_discount",
+            "DECIMAL(10,2) NOT NULL DEFAULT 0"
+        );
+
+        await addColumn(
+            "rewards",
+            "is_used",
+            "BOOLEAN NOT NULL DEFAULT FALSE"
+        );
+
+        await addColumn(
+            "rewards",
+            "max_discount",
+            "DECIMAL(10,2) NULL"
+        );
+
+        await addColumn(
+            "orders",
+            "payment_status",
+            `ENUM('UNPAID',
+            'PENDING',
+            'PAID',
+            'FAILED',
+            'REFUNDED')DEFAULT 'UNPAID' AFTER payment_method`
+        );
+
+
+        await addColumn(
+            "orders",
+            "order_status",
+            `ENUM('PENDING',
+            'CONFIRMED',
+            'PROCESSING',
+            'SHIPPED',
+            'DELIVERED',
+            'CANCELLED'
+            )DEFAULT 'PENDING' AFTER payment_status`
+        );
+
+        await addColumn(
+            "orders",
+            "order_type",
+            `ENUM('CART','BUY_NOW') NOT NULL DEFAULT 'CART' AFTER payment_method`
+        );
+
+        await addColumn(
+            "order_status",
+            "order_item_id",
+            "INT NULL DEFAULT NULL"
+        );
+
+        await addColumn(
+            "order_item", //table
+            "order_item_status",//column
+            `ENUM(
+            'PENDING',
+            'CONFIRMED',
+            'PROCESSING',
+            'SHIPPED',
+            'DELIVERED',
+            'CANCELLED',
+            'RETURN_REQUEST',
+            'RETURN_ACCEPT',
+            'RETURN_REJECT'
+        ) NOT NULL` // enum value
+        );
+
+
+
+
         await addColumn(
             "sub_home_page",
             "image_url",
@@ -1089,6 +1013,108 @@ CREATE TABLE IF NOT EXISTS review (
             "status",
             "BOOLEAN NOT NULL DEFAULT TRUE"
         );
+
+
+
+
+        await modifyColumn(
+            "coupons",
+            "max_discount",
+            "DECIMAL(10,2) NULL DEFAULT NULL"
+        );
+
+        await modifyColumn(
+            "rewards",
+            "max_discount",
+            "DECIMAL(10,2) NULL DEFAULT NULL"
+        );
+
+
+        await modifyColumn(
+            "orders", //table
+            "order_status",//column
+            `ENUM(
+            'PENDING',
+            'CONFIRMED',
+            'PROCESSING',
+            'SHIPPED',
+            'DELIVERED',
+            'CANCELLED',
+            'RETURN',
+            'RETURN_REQUEST',
+            'RETURN_ACCEPT',
+            'RETURN_REJECT'
+        ) NOT NULL DEFAULT 'PENDING'` // enum value
+        );
+
+        await modifyColumn(
+            "order_status", //table
+            "order_status",//column
+            `ENUM(
+            'PENDING',
+            'CONFIRMED',
+            'PROCESSING',
+            'SHIPPED',
+            'DELIVERED',
+            'CANCELLED',
+            'RETURN',
+            'RETURN_REQUEST',
+            'RETURN_ACCEPT',
+            'RETURN_REJECT'
+        ) NOT NULL` // enum value
+        );
+
+
+
+
+
+
+        const [fkExists] = await db.query(`
+    SELECT CONSTRAINT_NAME
+    FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+    WHERE CONSTRAINT_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'order_status'
+    AND CONSTRAINT_NAME = 'fk_order_status_order_item'
+    AND CONSTRAINT_TYPE = 'FOREIGN KEY'
+`);
+
+        if (fkExists.length === 0) {
+
+            await db.query(`
+        ALTER TABLE order_status
+        ADD CONSTRAINT fk_order_status_order_item
+        FOREIGN KEY (order_item_id)
+        REFERENCES order_item(id)
+        ON DELETE SET NULL
+    `);
+
+            console.log("Foreign key added successfully");
+
+        } else {
+            console.log("Foreign key already exists");
+        }
+
+
+
+
+
+
+        await modifyColumn(
+            "address",
+            "phone",
+            "VARCHAR(15) NOT NULL"
+        );
+
+
+        await modifyColumn(
+            "address",
+            "pin_code",
+            "VARCHAR(8) NOT NULL"
+        );
+
+
+
+
 
         const connection = await db.getConnection();
 
