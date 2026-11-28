@@ -67,8 +67,7 @@ export const addProductStock = async (req, res) => {
             !Number.isFinite(discountValue) ||
             discountValue < 0 ||
 
-            !Number.isFinite(addStock) ||
-            addStock <= 0
+            !Number.isFinite(addStock)
         ) {
             return res.status(400).json({
                 success: false,
@@ -269,26 +268,26 @@ export const addProductStock = async (req, res) => {
         // 9. CHECK EXISTING PRODUCT RECORD
         // =====================================
 
-        const [existingRecord] = await connection.execute(
-            `
-            SELECT id
+        // const [existingRecord] = await connection.execute(
+        //     `
+        //     SELECT id
 
-            FROM product_record
+        //     FROM product_record
 
-            WHERE product_id = ?
-            AND variant_id = ?
-            AND variant_price_id = ?
+        //     WHERE product_id = ?
+        //     AND variant_id = ?
+        //     AND variant_price_id = ?
 
-            LIMIT 1
+        //     LIMIT 1
 
-            FOR UPDATE
-            `,
-            [
-                productId,
-                variantId,
-                variantPriceId
-            ]
-        );
+        //     FOR UPDATE
+        //     `,
+        //     [
+        //         productId,
+        //         variantId,
+        //         variantPriceId
+        //     ]
+        // );
 
 
         let productRecordId;
@@ -298,40 +297,40 @@ export const addProductStock = async (req, res) => {
         // 10. UPDATE OR INSERT PRODUCT RECORD
         // =====================================
 
-        if (existingRecord.length > 0) {
+        // if (existingRecord.length > 0) {
 
-            productRecordId = existingRecord[0].id;
+        //     productRecordId = existingRecord[0].id;
 
-            const [recordUpdate] = await connection.execute(
-                `
-                UPDATE product_record
+        //     const [recordUpdate] = await connection.execute(
+        //         `
+        //         UPDATE product_record
 
-                SET
-                    selling_price = ?,
-                    mrp_price = ?,
-                    discount = ?,
-                    stock = ?
+        //         SET
+        //             selling_price = ?,
+        //             mrp_price = ?,
+        //             discount = ?,
+        //             stock = ?
 
-                WHERE id = ?
-                `,
-                [
-                    sellingPrice,
-                    mrpPrice,
-                    discountValue,
-                    newStock,
-                    productRecordId
-                ]
-            );
+        //         WHERE id = ?
+        //         `,
+        //         [
+        //             sellingPrice,
+        //             mrpPrice,
+        //             discountValue,
+        //             newStock,
+        //             productRecordId
+        //         ]
+        //     );
 
 
-            if (recordUpdate.affectedRows === 0) {
-                throw new Error("Product record update failed.");
-            }
+        //     if (recordUpdate.affectedRows === 0) {
+        //         throw new Error("Product record update failed.");
+        //     }
 
-        } else {
+        // } else {
 
-            const [recordInsert] = await connection.execute(
-                `
+        const [recordInsert] = await connection.execute(
+            `
                 INSERT INTO product_record (
                     product_id,
                     variant_id,
@@ -344,25 +343,25 @@ export const addProductStock = async (req, res) => {
 
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 `,
-                [
-                    productId,
-                    variantId,
-                    variantPriceId,
-                    sellingPrice,
-                    mrpPrice,
-                    discountValue,
-                    newStock
-                ]
-            );
+            [
+                productId,
+                variantId,
+                variantPriceId,
+                sellingPrice,
+                mrpPrice,
+                discountValue,
+                addStock
+            ]
+        );
 
 
-            if (!recordInsert.insertId) {
-                throw new Error("Product record insertion failed.");
-            }
-
-            productRecordId = recordInsert.insertId;
-
+        if (!recordInsert.insertId) {
+            throw new Error("Product record insertion failed.");
         }
+
+        productRecordId = recordInsert.insertId;
+
+        // }
 
 
         // =====================================
