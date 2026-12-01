@@ -4,6 +4,8 @@ import express from "express";
 import path from "path";
 import cookieParser from "cookie-parser";
 import cors from "cors";
+import multer from "multer";
+import swaggerUi from "swagger-ui-express";
 // db connection
 import db from "./config/db.js";
 // routes import
@@ -13,10 +15,8 @@ import subCategoryRoutes from "./routes/sub_categorys.routes.js";
 import productRoutes from "./routes/products.routes.js";
 import cartRoutes from "./routes/carts.routes.js";
 // swagger set up
-import swaggerUi from "swagger-ui-express";
 import { getSwaggerSpec } from "./config/swagger.js";
 // multer
-import multer from "multer";
 import orderRoutes from "./routes/orders.routes.js";
 import couponRoutes from "./routes/coupons.routes.js";
 import rewardRoutes from "./routes/rewards.routes.js";
@@ -127,7 +127,6 @@ app.use("/api/payment", paymentRoutes)
 app.use("/api/address", addressRoutes);
 
 // review
-// review
 app.use("/api/review", reviewRoutes);
 
 // auth me
@@ -209,6 +208,39 @@ async function startServer() {
                 phone VARCHAR(10)
             )
         `);
+
+        // recommended table
+        // Recommended Product Table
+        await db.query(`
+    CREATE TABLE IF NOT EXISTS recommended_product (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+
+        parent_product_id INT NOT NULL,
+
+        recommended_product_id INT NOT NULL,
+
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            ON UPDATE CURRENT_TIMESTAMP,
+
+        CONSTRAINT fk_recommended_parent_product
+            FOREIGN KEY (parent_product_id)
+            REFERENCES product(id)
+            ON DELETE CASCADE,
+
+        CONSTRAINT fk_recommended_product
+            FOREIGN KEY (recommended_product_id)
+            REFERENCES product(id)
+            ON DELETE CASCADE,
+
+        CONSTRAINT unique_recommended_product
+            UNIQUE (parent_product_id, recommended_product_id),
+
+        CONSTRAINT chk_recommended_product
+            CHECK (parent_product_id != recommended_product_id)
+    )
+`);
 
         // category table
         await db.query(`

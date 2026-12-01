@@ -47,7 +47,18 @@ registerApi(
     {
         basePath: "/api/recommended-product",
         summary: "Get recommended products by parent product ID",
-        tags: ["Recommended Product"]
+        tags: ["Recommended Product"],
+        parameters: [
+            {
+                name: "parent_product_id",
+                in: "path",
+                required: true,
+                schema: {
+                    type: "integer"
+                },
+                example: 1
+            }
+        ],
     }
 );
 
